@@ -1,0 +1,105 @@
+import { FileText, Palette as PaletteIcon, Plus, Search, Settings } from 'lucide-react'
+import { useEffect } from 'react'
+import { newPage } from './actions'
+import { ConfirmHost, ToastHost } from './components/Popups'
+import { Palette } from './components/Palette'
+import { PageView } from './components/PageView'
+import { Sidebar } from './components/Sidebar'
+import { HomeView, SettingsView, TrashView } from './components/Views'
+import { currentBackdrop, useApplyPrefs, useCustomBackdropUrl, usePrefs, useTree } from './data'
+import { go, useRoute, useUI } from './store'
+import { backdropUrl } from './themes'
+
+export default function App() {
+  const tree = useTree()
+  const prefs = usePrefs()
+  const route = useRoute()
+  const setPalette = useUI((s) => s.setPalette)
+  useApplyPrefs(prefs)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey
+      if (mod && e.key.toLowerCase() === 'k' && !e.shiftKey) {
+        // Inside the editor ⌘K with text selected adds a link; elsewhere it opens search.
+        const inEditor = (e.target as HTMLElement)?.closest?.('.ProseMirror')
+        if (inEditor && !window.getSelection()?.isCollapsed) return
+        e.preventDefault()
+        setPalette(!useUI.getState().paletteOpen)
+      } else if (mod && e.altKey && e.code === 'KeyN') {
+        e.preventDefault()
+        void newPage(route.name === 'page' ? route.id : undefined)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [setPalette, route])
+
+  const title = route.name === 'page' ? tree?.byId.get(route.id)?.title || 'Untitled' : null
+  useEffect(() => {
+    document.title = title ? `${title} – NoteDown` : 'NoteDown'
+  }, [title])
+
+  return (
+    <div className="app">
+      <Backdrop />
+      <header className="bar">
+        <a className="brand" href="#/">
+          <FileText size={22} aria-hidden />
+          NoteDown
+        </a>
+        <button className="search-field" onClick={() => setPalette(true)}>
+          <Search size={16} aria-hidden />
+          Search notes
+          <kbd>⌘K</kbd>
+        </button>
+        <div className="bar-actions">
+          <button className="tb" aria-label="Themes" title="Themes" aria-pressed={route.name === 'settings'} onClick={() => go('/settings')}>
+            <PaletteIcon size={17} aria-hidden />
+          </button>
+          <button className="tb" aria-label="Settings" title="Settings" onClick={() => go('/settings')}>
+            <Settings size={17} aria-hidden />
+          </button>
+          <button className="ink" title="New page  ⌥⌘N" onClick={() => void newPage(route.name === 'page' ? route.id : undefined)}>
+            <Plus size={16} aria-hidden />
+            New
+          </button>
+        </div>
+      </header>
+      <div className="body">
+        <Sidebar tree={tree} />
+        <main className="main">
+          {!tree ? null : route.name === 'page' ? (
+            <PageView id={route.id} tree={tree} />
+          ) : route.name === 'trash' ? (
+            <TrashView tree={tree} />
+          ) : route.name === 'settings' ? (
+            <SettingsView />
+          ) : (
+            <HomeView tree={tree} />
+          )}
+        </main>
+      </div>
+      <Palette tree={tree} />
+      <ConfirmHost />
+      <ToastHost />
+    </div>
+  )
+}
+
+function Backdrop() {
+  const prefs = usePrefs()
+  const b = currentBackdrop(prefs)
+  const custom = useCustomBackdropUrl()
+  if (!b) return null
+  const src = b.id === 'custom' ? custom : backdropUrl(b.id)
+  if (!src) return null
+  return (
+    <>
+      <div className="backdrop" aria-hidden>
+        <img src={src} alt="" style={{ objectPosition: 'position' in b ? b.position : undefined }} />
+      </div>
+      {b.credit && <p className="credit">{b.credit}</p>}
+    </>
+  )
+}

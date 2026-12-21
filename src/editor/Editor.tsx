@@ -1,0 +1,313 @@
+import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
+import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details'
+import { FileHandler } from '@tiptap/extension-file-handler'
+import { Highlight } from '@tiptap/extension-highlight'
+import { Image } from '@tiptap/extension-image'
+import { TaskItem, TaskList } from '@tiptap/extension-list'
+import { TableKit } from '@tiptap/extension-table'
+import { TextAlign } from '@tiptap/extension-text-align'
+import { Color, TextStyle } from '@tiptap/extension-text-style'
+import { Placeholder } from '@tiptap/extensions'
+import { EditorContent, useEditor, useEditorState, type Editor as TEditor, type JSONContent } from '@tiptap/react'
+import { StarterKit } from '@tiptap/starter-kit'
+import { common, createLowlight } from 'lowlight'
+import {
+  AlignCenter, AlignLeft, AlignRight, ChevronDown, Highlighter, ImageIcon, Link2, List, ListChecks, ListOrdered, Redo2, Table, Undo2,
+} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Menu, type MenuItem } from '../components/Popups'
+import { Callout, imageToDataUrl, PageLink } from './nodes'
+import { pickImage, SlashCommand } from './slash'
+
+const lowlight = createLowlight(common)
+
+export interface SaveState {
+  status: 'saved' | 'saving' | 'error'
+  at: number | null
+  words: number
+}
+
+interface Props {
+  pageId: string
+  content: JSONContent | null
+  onSave: (content: JSONContent, text: string) => Promise<void>
+  onState: (s: SaveState) => void
+  editorRef: React.RefObject<TEditor | null>
+  title: React.ReactNode
+}
+
+const EDITOR_PROPS = { attributes: { 'aria-label': 'Page content', spellcheck: 'true' } }
+
+const countWords = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0)
+
+export function PageEditor({ pageId, content, onSave, onState, editorRef, title }: Props) {
+  const timer = useRef<number | undefined>(undefined)
+  const pending = useRef<null | (() => Promise<void>)>(null)
+
+  // The stored page is read once; later saves must not reset the editor.
+  const [initialContent] = useState(() => content ?? '')
+
+  const extensions = useMemo(
+    () => [
+        StarterKit.configure({
+          codeBlock: false,
+          link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
+          heading: { levels: [1, 2, 3] },
+        }),
+        Placeholder.configure({
+          placeholder: ({ node }) => (node.type.name === 'heading' ? 'Heading' : 'Type / for blocks'),
+          includeChildren: false,
+        }),
+        TaskList,
+        TaskItem.configure({ nested: true }),
+        Highlight.configure({ multicolor: false }),
+        TextStyle,
+        Color,
+        TextAlign.configure({ types: ['heading', 'paragraph'] }),
+        Image.configure({ allowBase64: true }),
+        TableKit.configure({ table: { resizable: true } }),
+        Details.configure({ persist: true, HTMLAttributes: { class: 'details' } }),
+        DetailsSummary,
+        DetailsContent,
+        CodeBlockLowlight.configure({ lowlight }),
+        Callout,
+        PageLink,
+        SlashCommand.configure({ pageId }),
+        FileHandler.configure({
+          allowedMimeTypes: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'],
+          onPaste: (ed, files) => files.forEach(async (f) => ed.chain().focus().setImage({ src: await imageToDataUrl(f) }).run()),
+          onDrop: (ed, files, pos) =>
+            files.forEach(async (f) => ed.chain().insertContentAt(pos, { type: 'image', attrs: { src: await imageToDataUrl(f) } }).focus().run()),
+        }),
+      ],
+    [pageId],
+  )
+
+  const editor = useEditor({
+    extensions,
+    content: initialContent,
+    editorProps: EDITOR_PROPS,
+    onCreate: ({ editor }) => onState({ status: 'saved', at: null, words: countWords(editor.getText()) }),
+    onUpdate: ({ editor }) => {
+      const text = editor.getText()
+      onState({ status: 'saving', at: null, words: countWords(text) })
+      const run = async () => {
+        pending.current = null
+        try {
+          await onSave(editor.getJSON(), text)
+          onState({ status: 'saved', at: Date.now(), words: countWords(text) })
+        } catch {
+          onState({ status: 'error', at: null, words: countWords(text) })
+        }
+      }
+      pending.current = run
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(run, 500)
+    },
+  })
+
+  useEffect(() => {
+    editorRef.current = editor
+  }, [editor, editorRef])
+
+  // Save anything still waiting when you leave the page or close the tab.
+  useEffect(() => {
+    const flush = () => {
+      window.clearTimeout(timer.current)
+      void pending.current?.()
+    }
+    window.addEventListener('beforeunload', flush)
+    return () => {
+      window.removeEventListener('beforeunload', flush)
+      flush()
+    }
+  }, [])
+
+  return (
+    <>
+      <Toolbar editor={editor} />
+      <div className="doc">
+        {title}
+        <EditorContent editor={editor} />
+      </div>
+    </>
+  )
+}
+
+const blockTypes = [
+  { label: 'Normal text', test: (e: TEditor) => e.isActive('paragraph'), run: (e: TEditor) => e.chain().focus().setParagraph().run() },
+  { label: 'Heading 1', test: (e: TEditor) => e.isActive('heading', { level: 1 }), run: (e: TEditor) => e.chain().focus().setHeading({ level: 1 }).run() },
+  { label: 'Heading 2', test: (e: TEditor) => e.isActive('heading', { level: 2 }), run: (e: TEditor) => e.chain().focus().setHeading({ level: 2 }).run() },
+  { label: 'Heading 3', test: (e: TEditor) => e.isActive('heading', { level: 3 }), run: (e: TEditor) => e.chain().focus().setHeading({ level: 3 }).run() },
+  { label: 'Quote', test: (e: TEditor) => e.isActive('blockquote'), run: (e: TEditor) => e.chain().focus().toggleBlockquote().run() },
+  { label: 'Code', test: (e: TEditor) => e.isActive('codeBlock'), run: (e: TEditor) => e.chain().focus().toggleCodeBlock().run() },
+]
+
+const textColors = [
+  { label: 'Default', value: null },
+  { label: 'Grey', value: '#7A7A7A' },
+  { label: 'Red', value: '#C4372B' },
+  { label: 'Orange', value: '#C76A12' },
+  { label: 'Green', value: '#2F7D32' },
+  { label: 'Blue', value: '#2D63B8' },
+  { label: 'Purple', value: '#7A4CC2' },
+]
+
+function Toolbar({ editor }: { editor: TEditor }) {
+  const s = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      block: blockTypes.find((b) => b.test(e))?.label ?? 'Normal text',
+      bold: e.isActive('bold'),
+      italic: e.isActive('italic'),
+      underline: e.isActive('underline'),
+      strike: e.isActive('strike'),
+      highlight: e.isActive('highlight'),
+      link: e.isActive('link'),
+      bullet: e.isActive('bulletList'),
+      ordered: e.isActive('orderedList'),
+      task: e.isActive('taskList'),
+      align: e.isActive({ textAlign: 'center' }) ? 'center' : e.isActive({ textAlign: 'right' }) ? 'right' : 'left',
+      color: (e.getAttributes('textStyle').color as string | undefined) ?? null,
+      canUndo: e.can().undo(),
+      canRedo: e.can().redo(),
+    }),
+  })
+  const [menu, setMenu] = useState<{ at: HTMLElement; items: (MenuItem | 'sep')[] } | null>(null)
+  const c = () => editor.chain().focus()
+
+  const openMenu = (e: React.MouseEvent<HTMLElement>, items: (MenuItem | 'sep')[]) => setMenu(menu ? null : { at: e.currentTarget, items })
+
+  const setLink = () => {
+    const prev = editor.getAttributes('link').href as string | undefined
+    const url = window.prompt('Link address', prev ?? 'https://')
+    if (url === null) return
+    if (!url.trim() || url.trim() === 'https://') c().extendMarkRange('link').unsetLink().run()
+    else c().extendMarkRange('link').setLink({ href: url.trim() }).run()
+  }
+
+  const AlignIcon = s.align === 'center' ? AlignCenter : s.align === 'right' ? AlignRight : AlignLeft
+
+  return (
+    <div role="toolbar" aria-label="Formatting" className="toolbar">
+      <button className="tb" aria-label="Undo" title="Undo  ⌘Z" disabled={!s.canUndo} onClick={() => c().undo().run()}>
+        <Undo2 size={16} aria-hidden />
+      </button>
+      <button className="tb" aria-label="Redo" title="Redo  ⇧⌘Z" disabled={!s.canRedo} onClick={() => c().redo().run()}>
+        <Redo2 size={16} aria-hidden />
+      </button>
+      <span className="sep" aria-hidden />
+      <button
+        className="tb block-select"
+        aria-haspopup="menu"
+        onClick={(e) => openMenu(e, blockTypes.map((b) => ({ label: b.label, run: () => b.run(editor) })))}
+      >
+        {s.block}
+        <ChevronDown size={14} aria-hidden />
+      </button>
+      <span className="sep" aria-hidden />
+      <button className="tb" aria-label="Bold" title="Bold  ⌘B" aria-pressed={s.bold} style={{ fontWeight: 700 }} onClick={() => c().toggleBold().run()}>
+        B
+      </button>
+      <button className="tb" aria-label="Italic" title="Italic  ⌘I" aria-pressed={s.italic} style={{ fontStyle: 'italic' }} onClick={() => c().toggleItalic().run()}>
+        I
+      </button>
+      <button
+        className="tb"
+        aria-label="Underline"
+        title="Underline  ⌘U"
+        aria-pressed={s.underline}
+        style={{ textDecoration: 'underline' }}
+        onClick={() => c().toggleUnderline().run()}
+      >
+        U
+      </button>
+      <button
+        className="tb"
+        aria-label="Strikethrough"
+        title="Strikethrough  ⇧⌘S"
+        aria-pressed={s.strike}
+        style={{ textDecoration: 'line-through' }}
+        onClick={() => c().toggleStrike().run()}
+      >
+        S
+      </button>
+      <button
+        className="tb"
+        aria-label="Text colour"
+        aria-haspopup="menu"
+        onClick={(e) =>
+          openMenu(
+            e,
+            textColors.map((t) => ({
+              label: t.label,
+              icon: <span style={{ width: 14, height: 14, borderRadius: 4, background: t.value ?? 'var(--ink)' }} />,
+              run: () => (t.value ? c().setColor(t.value).run() : c().unsetColor().run()),
+            })),
+          )
+        }
+      >
+        <span className="color-a" style={{ color: s.color ?? undefined }}>
+          <span style={{ fontWeight: 600 }}>A</span>
+          <i />
+        </span>
+      </button>
+      <button className="tb" aria-label="Highlight" title="Highlight  ⇧⌘H" aria-pressed={s.highlight} onClick={() => c().toggleHighlight().run()}>
+        <Highlighter size={16} aria-hidden />
+      </button>
+      <span className="sep" aria-hidden />
+      <button className="tb" aria-label="Link" title="Link  ⌘K in text" aria-pressed={s.link} onClick={setLink}>
+        <Link2 size={16} aria-hidden />
+      </button>
+      <button
+        className="tb"
+        aria-label="Align"
+        aria-haspopup="menu"
+        onClick={(e) =>
+          openMenu(e, [
+            { label: 'Left', icon: <AlignLeft size={15} />, run: () => c().setTextAlign('left').run() },
+            { label: 'Centre', icon: <AlignCenter size={15} />, run: () => c().setTextAlign('center').run() },
+            { label: 'Right', icon: <AlignRight size={15} />, run: () => c().setTextAlign('right').run() },
+          ])
+        }
+      >
+        <AlignIcon size={16} aria-hidden />
+      </button>
+      <button className="tb" aria-label="Bulleted list" aria-pressed={s.bullet} onClick={() => c().toggleBulletList().run()}>
+        <List size={16} aria-hidden />
+      </button>
+      <button className="tb" aria-label="Numbered list" aria-pressed={s.ordered} onClick={() => c().toggleOrderedList().run()}>
+        <ListOrdered size={16} aria-hidden />
+      </button>
+      <button className="tb" aria-label="To-do list" aria-pressed={s.task} onClick={() => c().toggleTaskList().run()}>
+        <ListChecks size={16} aria-hidden />
+      </button>
+      <button className="tb" aria-label="Image" onClick={() => pickImage(editor)}>
+        <ImageIcon size={16} aria-hidden />
+      </button>
+      <button
+        className="tb"
+        aria-label="Table"
+        aria-haspopup="menu"
+        onClick={(e) =>
+          openMenu(
+            e,
+            editor.isActive('table')
+              ? [
+                  { label: 'Add row below', run: () => c().addRowAfter().run() },
+                  { label: 'Add column right', run: () => c().addColumnAfter().run() },
+                  { label: 'Delete row', run: () => c().deleteRow().run() },
+                  { label: 'Delete column', run: () => c().deleteColumn().run() },
+                  'sep',
+                  { label: 'Delete table', warn: true, run: () => c().deleteTable().run() },
+                ]
+              : [{ label: 'Insert 3 × 3 table', run: () => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() }],
+          )
+        }
+      >
+        <Table size={16} aria-hidden />
+      </button>
+      {menu && <Menu anchor={menu.at} items={menu.items} onClose={() => setMenu(null)} />}
+    </div>
+  )
+}

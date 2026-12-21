@@ -1,0 +1,201 @@
+import Dexie, { type Table } from 'dexie'
+import type { JSONContent } from '@tiptap/react'
+
+export type Kind = 'notebook' | 'section' | 'page'
+
+/** A notebook, a section or a page. Pages can nest under pages. */
+export interface TreeNode {
+  id: string
+  kind: Kind
+  parentId: string | null
+  title: string
+  color?: string
+  order: number
+  createdAt: number
+  updatedAt: number
+  /** Set on the item the user deleted. Its children are hidden with it. */
+  trashedAt?: number | null
+}
+
+export interface Doc {
+  id: string
+  content: JSONContent | null
+  text: string
+  updatedAt: number
+}
+
+export interface FileRow {
+  id: string
+  blob: Blob
+  name: string
+  type: string
+  createdAt: number
+}
+
+export interface Setting {
+  key: string
+  value: unknown
+}
+
+class NoteDB extends Dexie {
+  nodes!: Table<TreeNode, string>
+  docs!: Table<Doc, string>
+  files!: Table<FileRow, string>
+  settings!: Table<Setting, string>
+
+  constructor() {
+    super('notedown')
+    this.version(1).stores({
+      nodes: 'id, parentId, kind',
+      docs: 'id',
+      files: 'id',
+      settings: 'key',
+    })
+  }
+}
+
+export const db = new NoteDB()
+export const uid = () => crypto.randomUUID()
+
+export const NOTEBOOK_COLORS = ['#E0795F', '#4F86C6', '#5B9A5B', '#7A6BC2', '#C25B8C', '#C99A2E', '#3FA3A3', '#8A8A8A']
+
+const childKind: Record<Kind, Kind> = { notebook: 'section', section: 'page', page: 'page' }
+
+export function defaultTitle(kind: Kind) {
+  return kind === 'notebook' ? 'New notebook' : kind === 'section' ? 'New section' : ''
+}
+
+export async function createNode(kind: Kind, parentId: string | null, title = defaultTitle(kind), color?: string) {
+  const siblings = await db.nodes.filter((n) => n.parentId === parentId).toArray()
+  const order = siblings.reduce((m, n) => Math.max(m, n.order), 0) + 1
+  const now = Date.now()
+  let c = color
+  if (!c && kind !== 'page') {
+    const used = siblings.length
+    c = NOTEBOOK_COLORS[used % NOTEBOOK_COLORS.length]
+  }
+  const node: TreeNode = { id: uid(), kind, parentId, title, color: c, order, createdAt: now, updatedAt: now, trashedAt: null }
+  await db.transaction('rw', db.nodes, db.docs, async () => {
+    await db.nodes.add(node)
+    if (kind === 'page') await db.docs.add({ id: node.id, content: null, text: '', updatedAt: now })
+  })
+  return node
+}
+
+export function childKindOf(kind: Kind) {
+  return childKind[kind]
+}
+
+export async function renameNode(id: string, title: string) {
+  await db.nodes.update(id, { title, updatedAt: Date.now() })
+}
+
+export async function trashNode(id: string) {
+  await db.nodes.update(id, { trashedAt: Date.now() })
+}
+
+export async function restoreNode(id: string) {
+  await db.nodes.update(id, { trashedAt: null })
+}
+
+export function descendantsOf(id: string, all: TreeNode[]) {
+  const byParent = new Map<string, TreeNode[]>()
+  for (const n of all) {
+    if (!n.parentId) continue
+    const list = byParent.get(n.parentId) ?? []
+    list.push(n)
+    byParent.set(n.parentId, list)
+  }
+  const out: TreeNode[] = []
+  const stack = [id]
+  while (stack.length) {
+    const cur = stack.pop()!
+    for (const c of byParent.get(cur) ?? []) {
+      out.push(c)
+      stack.push(c.id)
+    }
+  }
+  return out
+}
+
+/** Deletes an item and everything inside it, for good. */
+export async function purgeNode(id: string) {
+  const all = await db.nodes.toArray()
+  const ids = [id, ...descendantsOf(id, all).map((n) => n.id)]
+  await db.transaction('rw', db.nodes, db.docs, async () => {
+    await db.nodes.bulkDelete(ids)
+    await db.docs.bulkDelete(ids)
+  })
+}
+
+export async function emptyTrash() {
+  const trashed = await db.nodes.filter((n) => !!n.trashedAt).toArray()
+  for (const n of trashed) await purgeNode(n.id)
+}
+
+/** True when the node or one of its ancestors is in the trash. */
+export function isHidden(n: TreeNode, byId: Map<string, TreeNode>) {
+  let cur: TreeNode | undefined = n
+  while (cur) {
+    if (cur.trashedAt) return true
+    cur = cur.parentId ? byId.get(cur.parentId) : undefined
+  }
+  return false
+}
+
+export function pathOf(n: TreeNode, byId: Map<string, TreeNode>) {
+  const out: TreeNode[] = []
+  let cur = n.parentId ? byId.get(n.parentId) : undefined
+  while (cur) {
+    out.unshift(cur)
+    cur = cur.parentId ? byId.get(cur.parentId) : undefined
+  }
+  return out
+}
+
+export function sectionOf(n: TreeNode, byId: Map<string, TreeNode>) {
+  let cur: TreeNode | undefined = n
+  while (cur && cur.kind !== 'section') cur = cur.parentId ? byId.get(cur.parentId) : undefined
+  return cur
+}
+
+export async function getSetting<T>(key: string, fallback: T): Promise<T> {
+  const row = await db.settings.get(key)
+  return (row?.value as T) ?? fallback
+}
+
+export async function setSetting(key: string, value: unknown) {
+  await db.settings.put({ key, value })
+}
+
+/** First run: one notebook with a short page to start from. */
+export async function seedIfEmpty() {
+  const seeded = await getSetting('seeded', false)
+  if (seeded) return
+  const count = await db.nodes.count()
+  if (count === 0) {
+    const nb = await createNode('notebook', null, 'Personal', '#E0795F')
+    const sec = await createNode('section', nb.id, 'Notes', '#E0795F')
+    const page = await createNode('page', sec.id, 'Start here')
+    const content: JSONContent = {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'Type / on a new line for headings, checklists, toggles, tables, callouts and code.' }] },
+        {
+          type: 'taskList',
+          content: [
+            ['Press ⌘K to search and jump between pages', false],
+            ['Pick a theme in Settings', false],
+            ['Move this page to the trash when you are done', false],
+          ].map(([text, checked]) => ({
+            type: 'taskItem',
+            attrs: { checked },
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: text as string }] }],
+          })),
+        },
+      ],
+    }
+    await db.docs.put({ id: page.id, content, text: 'Type / on a new line for headings, checklists, toggles, tables, callouts and code.', updatedAt: Date.now() })
+  }
+  await setSetting('seeded', true)
+}

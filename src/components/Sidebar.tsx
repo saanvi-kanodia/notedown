@@ -1,0 +1,197 @@
+import { ChevronDown, ChevronRight, FileText, House, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { moveToTrash, newChild, newNotebook } from '../actions'
+import { renameNode, type TreeNode } from '../db'
+import type { Tree } from '../data'
+import { go, useRoute, useUI } from '../store'
+import { Menu } from './Popups'
+
+export function Sidebar({ tree }: { tree: Tree | undefined }) {
+  const route = useRoute()
+  const notebooks = tree?.kids(null) ?? []
+  return (
+    <nav className="side" aria-label="Notebooks">
+      <a className="nav-link" href="#/" aria-current={route.name === 'home' ? 'page' : undefined}>
+        <House size={16} aria-hidden />
+        Home
+      </a>
+      <div className="nav-label">
+        Notebooks
+        <button className="tb sm" aria-label="New notebook" title="New notebook" onClick={() => void newNotebook()}>
+          <Plus size={15} aria-hidden />
+        </button>
+      </div>
+      {tree && notebooks.length === 0 && <p className="side-empty">No notebooks yet.</p>}
+      {tree && (
+        <ul role="tree" aria-label="Notebooks" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {notebooks.map((n) => (
+            <Branch key={n.id} node={n} tree={tree} depth={0} currentId={route.name === 'page' ? route.id : undefined} />
+          ))}
+        </ul>
+      )}
+      <div style={{ flex: 1, minHeight: 24 }} />
+      <a className="nav-link" href="#/trash" aria-current={route.name === 'trash' ? 'page' : undefined}>
+        <Trash2 size={16} aria-hidden />
+        Trash
+        {!!tree?.trashed.length && <span className="count">{tree.trashed.length}</span>}
+      </a>
+    </nav>
+  )
+}
+
+function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; depth: number; currentId?: string }) {
+  const expanded = useUI((s) => !!s.expanded[node.id])
+  const toggle = useUI((s) => s.toggle)
+  const renaming = useUI((s) => s.renaming === node.id)
+  const setRenaming = useUI((s) => s.setRenaming)
+  const [menuAt, setMenuAt] = useState<HTMLElement | null>(null)
+  const kids = tree.kids(node.id)
+  const hasKids = kids.length > 0
+  const isCurrent = node.id === currentId
+  const rowRef = useRef<HTMLDivElement>(null)
+
+  // Open the branches that lead to the page you are on.
+  useEffect(() => {
+    if (!currentId || expanded) return
+    let cur = tree.byId.get(currentId)
+    while (cur?.parentId) {
+      if (cur.parentId === node.id) {
+        toggle(node.id, true)
+        break
+      }
+      cur = tree.byId.get(cur.parentId)
+    }
+  }, [currentId, expanded, node.id, toggle, tree.byId])
+
+  useEffect(() => {
+    if (isCurrent) rowRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [isCurrent])
+
+  const open = () => {
+    if (node.kind === 'page') go(`/page/${node.id}`)
+    else toggle(node.id)
+  }
+
+  const childLabel = node.kind === 'notebook' ? 'New section' : node.kind === 'section' ? 'New page' : 'New subpage'
+
+  return (
+    <li role="treeitem" aria-expanded={hasKids || node.kind !== 'page' ? expanded : undefined} aria-selected={isCurrent}>
+      <div
+        ref={rowRef}
+        className="row"
+        style={{ '--depth': depth } as React.CSSProperties}
+        aria-current={isCurrent ? 'page' : undefined}
+        tabIndex={0}
+        onClick={open}
+        onDoubleClick={() => node.kind !== 'page' && setRenaming(node.id)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return
+          if (e.key === 'Enter') open()
+          else if (e.key === 'ArrowRight') toggle(node.id, true)
+          else if (e.key === 'ArrowLeft') toggle(node.id, false)
+          else if (e.key === 'F2') setRenaming(node.id)
+          else return
+          e.preventDefault()
+        }}
+      >
+        {hasKids || node.kind !== 'page' ? (
+          <button
+            className="twisty"
+            tabIndex={-1}
+            aria-label={expanded ? 'Collapse' : 'Expand'}
+            onClick={(e) => {
+              e.stopPropagation()
+              toggle(node.id)
+            }}
+          >
+            {expanded ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
+          </button>
+        ) : (
+          <span style={{ width: 16, flex: 'none' }} />
+        )}
+        {node.kind === 'notebook' && <span className="swatch-nb" style={{ background: node.color }} />}
+        {node.kind === 'section' && <span className="swatch-sec" style={{ background: node.color }} />}
+        {node.kind === 'page' && <FileText size={15} aria-hidden style={{ flex: 'none' }} />}
+        {renaming ? (
+          <RenameInput node={node} onDone={() => setRenaming(null)} />
+        ) : (
+          <span className={`label${node.title ? '' : ' untitled'}`}>{node.title || 'Untitled'}</span>
+        )}
+        {!renaming && (
+          <span className={`acts${menuAt ? ' open' : ''}`}>
+            <button
+              className="tb sm"
+              aria-label={childLabel}
+              title={childLabel}
+              onClick={(e) => {
+                e.stopPropagation()
+                void newChild(node)
+              }}
+            >
+              <Plus size={14} aria-hidden />
+            </button>
+            <button
+              className="tb sm"
+              aria-label="More"
+              aria-haspopup="menu"
+              onClick={(e) => {
+                e.stopPropagation()
+                setMenuAt(menuAt ? null : e.currentTarget)
+              }}
+            >
+              <MoreHorizontal size={14} aria-hidden />
+            </button>
+          </span>
+        )}
+      </div>
+      {menuAt && (
+        <Menu
+          anchor={menuAt}
+          onClose={() => setMenuAt(null)}
+          items={[
+            { label: childLabel, icon: <Plus size={15} aria-hidden />, run: () => void newChild(node) },
+            { label: 'Rename', icon: <Pencil size={15} aria-hidden />, run: () => setRenaming(node.id) },
+            'sep',
+            { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, currentId) },
+          ]}
+        />
+      )}
+      {expanded && hasKids && (
+        <ul role="group" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2, marginTop: 2 }}>
+          {kids.map((k) => (
+            <Branch key={k.id} node={k} tree={tree} depth={depth + 1} currentId={currentId} />
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
+
+function RenameInput({ node, onDone }: { node: TreeNode; onDone: () => void }) {
+  const [value, setValue] = useState(node.title)
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    ref.current?.focus()
+    ref.current?.select()
+  }, [])
+  const save = () => {
+    const t = value.trim()
+    if (t !== node.title) void renameNode(node.id, t || node.title)
+    onDone()
+  }
+  return (
+    <input
+      ref={ref}
+      value={value}
+      aria-label="Name"
+      onClick={(e) => e.stopPropagation()}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => {
+        e.stopPropagation()
+        if (e.key === 'Enter') save()
+        if (e.key === 'Escape') onDone()
+      }}
+    />
+  )
+}

@@ -1,0 +1,16 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import App from './App'
+import { seedIfEmpty } from './db'
+import './index.css'
+
+// Ask the browser to keep this site's notes even when disk space runs low.
+void navigator.storage?.persist?.()
+
+seedIfEmpty().finally(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+})
