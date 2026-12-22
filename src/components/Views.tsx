@@ -52,7 +52,7 @@ export function HomeView({ tree }: { tree: Tree }) {
   }
 
   return (
-    <div className="sheet">
+    <div className="sheet home">
       <div className="view">
         <div className="view-head">
           <h1>Home</h1>
