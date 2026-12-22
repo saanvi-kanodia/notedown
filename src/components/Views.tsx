@@ -216,7 +216,7 @@ function ThemeThumb({ theme }: { theme: Theme }) {
       </span>
     )
   const b = theme.backdrops[0]
-  const dark = theme.id === 'space'
+  const dark = theme.id === 'space' || theme.id === 'ocean'
   return (
     <span className="thumb">
       <img src={backdropThumb(b.id)} alt="" style={{ objectPosition: b.position }} />
