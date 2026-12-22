@@ -1,4 +1,4 @@
-import { FileText, Palette as PaletteIcon, Plus, Search, Settings, SquareCheck, StickyNote } from 'lucide-react'
+import { FileText, Maximize2, Minimize2, Palette as PaletteIcon, Plus, Search, Settings, SquareCheck, StickyNote } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { newPage } from './actions'
 import { BoardView, composeNote, NoteDialogHost } from './components/Board'
@@ -17,6 +17,16 @@ export default function App() {
   const route = useRoute()
   const setPalette = useUI((s) => s.setPalette)
   const sideOpen = useUI((s) => s.sideOpen)
+  const full = useUI((s) => s.full)
+
+  // Leaving the browser's full screen (Esc, or the system's own controls) leaves ours too.
+  useEffect(() => {
+    const sync = () => {
+      if (!document.fullscreenElement) useUI.getState().setFull(false)
+    }
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
   const [themeMenu, setThemeMenu] = useState<HTMLElement | null>(null)
   const [newMenu, setNewMenu] = useState<HTMLElement | null>(null)
   useApplyPrefs(prefs)
@@ -49,11 +59,11 @@ export default function App() {
   }, [title])
 
   return (
-    <div className="app">
+    <div className={`app${full ? ' full' : ''}`}>
       <Backdrop />
-      {sideOpen ? <Sidebar tree={tree} /> : <Rail tree={tree} />}
+      {!full && (sideOpen ? <Sidebar tree={tree} /> : <Rail tree={tree} />)}
       <div className="col">
-      <header className="bar">
+      {!full && <header className="bar">
         <button className="search-field" onClick={() => setPalette(true)}>
           <Search size={16} aria-hidden />
           Search notes
@@ -108,8 +118,17 @@ export default function App() {
             />
           )}
         </div>
-      </header>
+      </header>}
         <main className="main">
+          <button
+            className="tb full-btn"
+            aria-label={full ? 'Exit full screen' : 'Full screen'}
+            title={full ? 'Exit full screen  Esc' : 'Full screen'}
+            aria-pressed={full}
+            onClick={() => toggleFull(!full)}
+          >
+            {full ? <Minimize2 size={15} aria-hidden /> : <Maximize2 size={15} aria-hidden />}
+          </button>
           {!tree ? null : route.name === 'page' ? (
             <PageView id={route.id} tree={tree} />
           ) : route.name === 'notes' ? (
@@ -129,6 +148,13 @@ export default function App() {
       <ToastHost />
     </div>
   )
+}
+
+/** The panel fills the window, and the browser goes full screen where it can. */
+function toggleFull(on: boolean) {
+  useUI.getState().setFull(on)
+  if (on && !document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => {})
+  if (!on && document.fullscreenElement) void document.exitFullscreen().catch(() => {})
 }
 
 function Backdrop() {

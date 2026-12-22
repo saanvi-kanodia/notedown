@@ -59,6 +59,9 @@ interface UI {
   showToast: (t: Toast | null) => void
   sideOpen: boolean
   setSide: (open: boolean) => void
+  /** The centre panel fills the screen: no sidebar, no top bar. */
+  full: boolean
+  setFull: (on: boolean) => void
   /** The quick note open in the editor dialog. */
   openNote: string | null
   setOpenNote: (id: string | null) => void
@@ -96,6 +99,8 @@ export const useUI = create<UI>((set, get) => ({
     localStorage.setItem('nd-side', open ? 'open' : 'closed')
     set({ sideOpen: open })
   },
+  full: false,
+  setFull: (on) => set({ full: on }),
   openNote: null,
   setOpenNote: (id) => set({ openNote: id }),
   compose: null,
