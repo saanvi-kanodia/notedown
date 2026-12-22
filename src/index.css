@@ -837,6 +837,16 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
   transition: box-shadow 120ms ease, border-color 120ms ease;
 }
 .qn:hover, .qn.active, .qn:focus-within { border-color: var(--line-strong); box-shadow: var(--note-lift); }
+/* Six dots on hover say the card can be dragged to rearrange. */
+.qn-grip { position: absolute; top: 3px; left: 50%; margin-left: -7px; z-index: 1; color: var(--muted); opacity: 0; pointer-events: none; transition: opacity 0.12s ease; }
+.qn:is(:hover, :focus-within) .qn-grip { opacity: 1; }
+.qn[draggable='true'] { cursor: grab; }
+.qn[draggable='true']:active { cursor: grabbing; }
+.qn.dragging { opacity: 0.45; }
+.qn:is(.drop-before, .drop-after)::after { content: ''; position: absolute; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--focus); pointer-events: none; }
+.qn.drop-before::after { left: -10px; }
+.qn.drop-after::after { right: -10px; }
+@media (hover: none) { .qn-grip { display: none; } }
 .qn-open { position: absolute; inset: 0; z-index: 0; padding: 0; border: 0; border-radius: inherit; background: none; }
 .qn-open:focus-visible { outline-offset: -2px; }
 .qn-title { margin: 0; padding-right: 26px; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }

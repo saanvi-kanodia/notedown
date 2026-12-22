@@ -55,6 +55,8 @@ export interface QuickNote {
   trashedAt: number | null
   createdAt: number
   updatedAt: number
+  /** Place on the board, highest first. Unset means its createdAt, so new notes come first. */
+  order?: number
 }
 
 export const NOTE_COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'] as const

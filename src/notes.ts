@@ -28,7 +28,23 @@ export const newItem = (text = ''): ListItem => ({ id: uid(), text, done: false 
 
 /** Every quick note that is not in the trash, newest first. */
 export function useNotes() {
-  return useLiveQuery(() => db.notes.orderBy('createdAt').reverse().filter((n) => !n.trashedAt).toArray(), [])
+  return useLiveQuery(async () => {
+    const rows = await db.notes.filter((n) => !n.trashedAt).toArray()
+    return rows.sort((a, b) => rankOf(b) - rankOf(a))
+  }, [])
+}
+
+export const rankOf = (n: QuickNote) => n.order ?? n.createdAt
+
+/** Moves a note just before or after another on the board; landing among pinned notes pins it, and the other way round. */
+export async function placeNote(id: string, target: QuickNote, side: 'before' | 'after', list: QuickNote[]) {
+  if (id === target.id) return
+  const rest = list.filter((n) => n.id !== id)
+  const i = rest.findIndex((n) => n.id === target.id)
+  const above = side === 'before' ? rest[i - 1] : target
+  const below = side === 'before' ? target : rest[i + 1]
+  const order = above && below ? (rankOf(above) + rankOf(below)) / 2 : above ? rankOf(above) - 1 : rankOf(below!) + 1
+  await db.notes.update(id, { order, pinned: target.pinned })
 }
 
 export function useTrashedNotes() {

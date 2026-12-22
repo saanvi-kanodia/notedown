@@ -6,6 +6,7 @@ import {
   Check,
   ChevronRight,
   Copy,
+  GripHorizontal,
   ListChecks,
   MoreHorizontal,
   Palette,
@@ -29,6 +30,7 @@ import {
   emptyDraft,
   isEmpty,
   newItem,
+  placeNote,
   removeLabel,
   renameLabel,
   saveNote,
@@ -158,7 +160,7 @@ function Masonry({ notes }: { notes: QuickNote[] }) {
       {columns.map((col, i) => (
         <div key={i} className="masonry-col">
           {col.map((n) => (
-            <NoteCard key={n.id} note={n} />
+            <NoteCard key={n.id} note={n} group={notes} />
           ))}
         </div>
       ))}
@@ -168,8 +170,13 @@ function Masonry({ notes }: { notes: QuickNote[] }) {
 
 /* ---------- One card ---------- */
 
-function NoteCard({ note }: { note: QuickNote }) {
+/** The card being dragged on the board. */
+let dragNote: QuickNote | null = null
+
+function NoteCard({ note, group }: { note: QuickNote; group: QuickNote[] }) {
   const setOpenNote = useUI((s) => s.setOpenNote)
+  const [drop, setDrop] = useState<'before' | 'after' | null>(null)
+  const [dragging, setDragging] = useState(false)
   const [colorAt, setColorAt] = useState<HTMLElement | null>(null)
   const [labelAt, setLabelAt] = useState<HTMLElement | null>(null)
   const [moreAt, setMoreAt] = useState<HTMLElement | null>(null)
@@ -183,7 +190,55 @@ function NoteCard({ note }: { note: QuickNote }) {
     void saveNote(note.id, { items: items.map((i) => (i.id === id ? { ...i, done: doneNow } : i)) })
 
   return (
-    <article className={`qn${open ? ' active' : ''}`} data-color={note.color ?? undefined} aria-label={name}>
+    <article
+      className={`qn${open ? ' active' : ''}${dragging ? ' dragging' : ''}${drop ? ` drop-${drop}` : ''}`}
+      data-color={note.color ?? undefined}
+      aria-label={name}
+      draggable={!open}
+      onDragStart={(e) => {
+        if ((e.target as HTMLElement).closest('input, textarea')) return e.preventDefault()
+        dragNote = note
+        setDragging(true)
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', name)
+      }}
+      onDragEnd={() => {
+        dragNote = null
+        setDragging(false)
+        setDrop(null)
+      }}
+      onDragOver={(e) => {
+        if (!dragNote || dragNote.id === note.id || dragNote.archived !== note.archived) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'move'
+        const r = e.currentTarget.getBoundingClientRect()
+        const side = e.clientX < r.left + r.width / 2 ? 'before' : 'after'
+        if (side !== drop) setDrop(side)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null)
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        const d = dragNote
+        const side = drop
+        setDrop(null)
+        if (d && side) void placeNote(d.id, note, side, group)
+      }}
+      onKeyDown={(e) => {
+        // ⌥← and ⌥→ move the card one place along the board.
+        if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
+        e.preventDefault()
+        const i = group.findIndex((n) => n.id === note.id)
+        const j = e.key === 'ArrowLeft' ? i - 1 : i + 1
+        if (j < 0 || j >= group.length) return
+        const keep = e.currentTarget
+        void placeNote(note.id, group[j], e.key === 'ArrowLeft' ? 'before' : 'after', group).then(() =>
+          requestAnimationFrame(() => (document.querySelector(`[aria-label="Open “${name}”"]`) as HTMLElement | null ?? keep).focus()),
+        )
+      }}
+    >
+      <GripHorizontal className="qn-grip" size={14} aria-hidden />
       <button className="qn-open" aria-label={`Open “${name}”`} onClick={() => setOpenNote(note.id)} />
       {note.title.trim() && <h3 className="qn-title">{note.title}</h3>}
       {note.items ? (
