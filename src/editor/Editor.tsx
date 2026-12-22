@@ -2,7 +2,6 @@ import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details'
 import { FileHandler } from '@tiptap/extension-file-handler'
 import { Highlight } from '@tiptap/extension-highlight'
-import { Image } from '@tiptap/extension-image'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { TableKit } from '@tiptap/extension-table'
 import { TextAlign } from '@tiptap/extension-text-align'
@@ -19,6 +18,7 @@ import { Menu, type MenuItem } from '../components/Popups'
 import { Drawing, usePen } from './drawing'
 import { FindBar, FindReplace, useFind } from './find'
 import { InkTools, PageInkLayer, useInkMode, usePageInk } from './pageink'
+import { PageImage } from './image'
 import { Callout, imageToDataUrl, PageLink } from './nodes'
 import { pickImage, SlashCommand } from './slash'
 
@@ -77,7 +77,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
         TextStyle,
         Color,
         TextAlign.configure({ types: ['heading', 'paragraph'] }),
-        Image.configure({ allowBase64: true }),
+        PageImage,
         TableKit.configure({ table: { resizable: true } }),
         Details.configure({ persist: true, openWithoutDelay: true, HTMLAttributes: { class: 'details' } }),
         DetailsSummary,

@@ -678,7 +678,26 @@ svg.lucide { flex: none; }
 .ProseMirror li > p { margin: 0; }
 .ProseMirror li + li, .ProseMirror li > :is(ul, ol) { margin-top: 2px; }
 .ProseMirror img { max-width: 100%; height: auto; border-radius: 8px; display: block; }
-.ProseMirror img.ProseMirror-selectednode { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Pictures: resize from the corners, turn from the handle on top, drag to move. */
+.pimg { position: relative; width: 100%; margin: 14px 0; user-select: none; }
+.pimg-frame { position: absolute; transform-origin: 50% 50%; }
+.pimg-frame img { width: 100%; height: 100%; max-width: none; object-fit: fill; cursor: grab; touch-action: none; }
+.pimg.selected .pimg-frame { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
+.pimg.moving { z-index: 5; }
+.pimg.moving .pimg-frame { opacity: 0.85; box-shadow: var(--pop-shadow); border-radius: 8px; }
+.pimg.moving .pimg-frame img { cursor: grabbing; }
+.pimg-handle { position: absolute; width: 12px; height: 12px; border: 2px solid var(--focus); border-radius: 3px; background: var(--pop-bg); touch-action: none; }
+.pimg-handle.nw { left: -8px; top: -8px; cursor: nwse-resize; }
+.pimg-handle.se { right: -8px; bottom: -8px; cursor: nwse-resize; }
+.pimg-handle.ne { right: -8px; top: -8px; cursor: nesw-resize; }
+.pimg-handle.sw { left: -8px; bottom: -8px; cursor: nesw-resize; }
+.pimg-turn { position: absolute; left: 50%; top: -12px; display: grid; place-items: center; width: 22px; height: 22px; margin-left: -11px; border: 2px solid var(--focus);
+  border-radius: 50%; background: var(--pop-bg); color: var(--focus); cursor: grab; touch-action: none; }
+.pimg-read { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); padding: 2px 8px; border-radius: 6px; background: var(--pop-bg); color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; box-shadow: var(--pop-shadow); }
+.pimg-bar { position: absolute; z-index: 6; display: flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--pop-line); border-radius: 10px; background: var(--pop-bg); box-shadow: var(--pop-shadow); }
+.pimg-bar .tb { width: 30px; min-width: 30px; height: 30px; }
+.pimg-bar .tb:disabled { opacity: 0.4; }
+.pimg-bar .sep { width: 1px; height: 18px; margin: 0 3px; background: var(--line-strong); }
 .ProseMirror ul[data-type='taskList'] { list-style: none; padding-left: 2px; }
 .ProseMirror ul[data-type='taskList'] li { display: flex; gap: 10px; align-items: flex-start; }
 .ProseMirror ul[data-type='taskList'] li > label { flex: none; margin-top: 4px; user-select: none; }
