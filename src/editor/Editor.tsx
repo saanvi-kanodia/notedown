@@ -12,10 +12,11 @@ import { EditorContent, useEditor, useEditorState, type Editor as TEditor, type 
 import { StarterKit } from '@tiptap/starter-kit'
 import { common, createLowlight } from 'lowlight'
 import {
-  AlignCenter, AlignLeft, AlignRight, ChevronDown, Highlighter, ImageIcon, Link2, List, ListChecks, ListOrdered, Redo2, Table, Undo2,
+  AlignCenter, AlignLeft, AlignRight, ChevronDown, Highlighter, ImageIcon, Link2, List, ListChecks, ListOrdered, PenLine, Redo2, Table, Undo2,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Menu, type MenuItem } from '../components/Popups'
+import { Drawing } from './drawing'
 import { Callout, imageToDataUrl, PageLink } from './nodes'
 import { pickImage, SlashCommand } from './slash'
 
@@ -74,6 +75,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
         CodeBlockLowlight.configure({ lowlight }),
         Callout,
         PageLink,
+        Drawing,
         SlashCommand.configure({ pageId }),
         FileHandler.configure({
           allowedMimeTypes: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'],
@@ -343,6 +345,9 @@ function Toolbar({ editor }: { editor: TEditor }) {
       </button>
       <button className="tb" aria-label="Image" onClick={() => pickImage(editor)}>
         <ImageIcon size={16} aria-hidden />
+      </button>
+      <button className="tb" aria-label="Drawing" title="Drawing" onClick={() => c().insertDrawing().run()}>
+        <PenLine size={16} aria-hidden />
       </button>
       <button
         className="tb"

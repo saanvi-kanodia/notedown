@@ -33,6 +33,11 @@
   --hl-pink: #ffd6e6;
   --hl-purple: #e5dafc;
   --hl-orange: #ffdfbd;
+  --draw-red: #d63a2c;
+  --draw-orange: #e07a12;
+  --draw-green: #2e8a4a;
+  --draw-blue: #2f6fd6;
+  --draw-purple: #7a4ccf;
   --link: #1a1a1a;
   --danger: #b42318;
   --danger-soft: #fdecea;
@@ -120,6 +125,11 @@
   --hl-pink: rgb(255 120 180 / 0.3);
   --hl-purple: rgb(170 130 255 / 0.32);
   --hl-orange: rgb(255 160 70 / 0.32);
+  --draw-red: #ff7b6e;
+  --draw-orange: #ffad5c;
+  --draw-green: #6fd48c;
+  --draw-blue: #80b2ff;
+  --draw-purple: #bc9dff;
   --link: #8ab8ff;
   --danger: #ff8a80;
   --danger-soft: rgb(255 138 128 / 0.12);
@@ -823,6 +833,38 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .ld-row input { flex: 1; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: none; }
 .ld-row input:hover { border-color: var(--line); }
 .ld-row input:focus { border-color: var(--line-strong); background: var(--field); }
+
+/* ---------- Drawing block ---------- */
+.ProseMirror .drawing { position: relative; margin: 14px 0; border: 1px solid var(--line); border-radius: 10px; user-select: none; }
+.ProseMirror .drawing:hover, .ProseMirror .drawing:focus-within, .ProseMirror .drawing.selected { border-color: var(--line-strong); }
+.dw-canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; border-radius: 10px; }
+.drawing[data-tool='eraser'] .dw-canvas { cursor: cell; }
+.dw-canvas .marker { mix-blend-mode: multiply; }
+:root[data-theme='space'] .dw-canvas .marker { mix-blend-mode: screen; fill-opacity: 0.6; }
+.dw-eraser { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 3 3; pointer-events: none; }
+.dw-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--muted); font-family: var(--font-ui); font-size: 13px; pointer-events: none; }
+
+/* The tools float above the drawing while you point at it or work in it. */
+.dw-tools {
+  position: absolute; left: 8px; right: 8px; bottom: calc(100% - 18px); z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 2px;
+  padding: 3px; border: 1px solid var(--toolbar-line); border-radius: 10px; background: var(--pop-bg); box-shadow: var(--pop-shadow);
+  font-family: var(--font-ui); font-size: 14px; line-height: 1.45; opacity: 0; pointer-events: none; transition: opacity 120ms ease;
+}
+.drawing:hover .dw-tools, .drawing:focus-within .dw-tools, .drawing.selected .dw-tools { opacity: 1; pointer-events: auto; }
+@media (hover: none) { .dw-tools { opacity: 1; pointer-events: auto; } }
+.dw-tools .sep { width: 1px; height: 20px; margin: 0 4px; background: var(--line-strong); }
+.dw-spacer { flex: 1; }
+.dw-inks, .dw-sizes { display: flex; align-items: center; gap: 2px; }
+.dw-ink { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: none; }
+.dw-ink i { width: 16px; height: 16px; border-radius: 999px; background: currentColor; }
+.dw-ink:hover { background: var(--hover); }
+.dw-ink[aria-checked='true'] { box-shadow: inset 0 0 0 2px var(--ink); }
+.dw-size i { display: block; border-radius: 999px; background: var(--ink-soft); }
+.dw-size[aria-checked='true'] { background: var(--selected); }
+.dw-resize { position: absolute; left: 0; right: 0; bottom: -6px; height: 12px; cursor: ns-resize; display: grid; place-items: center; }
+.dw-resize::after { content: ''; width: 40px; height: 4px; border-radius: 999px; background: var(--line-strong); opacity: 0; transition: opacity 120ms ease; }
+.drawing:hover .dw-resize::after, .dw-resize:focus-visible::after { opacity: 1; }
+.dw-resize:focus-visible { outline-offset: -2px; }
 
 @media (max-width: 860px) {
   .side { display: none; }
