@@ -1,4 +1,4 @@
-import { ChevronRight, FileText, House, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronRight, FileText, House, MoreHorizontal, Pencil, Plus, Settings, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { moveToTrash, newChild, newNotebook } from '../actions'
 import { renameNode, type TreeNode } from '../db'
@@ -11,6 +11,10 @@ export function Sidebar({ tree }: { tree: Tree | undefined }) {
   const notebooks = tree?.kids(null) ?? []
   return (
     <nav className="side" aria-label="Notebooks">
+      <a className="wordmark" href="#/" aria-label="NoteDown, home">
+        <span className="wm-a">Note</span>
+        <span className="wm-b">Down</span>
+      </a>
       <a className="nav-link" href="#/" aria-current={route.name === 'home' ? 'page' : undefined}>
         <House size={16} aria-hidden />
         Home
@@ -34,6 +38,10 @@ export function Sidebar({ tree }: { tree: Tree | undefined }) {
         <Trash2 size={16} aria-hidden />
         Trash
         {!!tree?.trashed.length && <span className="count">{tree.trashed.length}</span>}
+      </a>
+      <a className="nav-link" href="#/settings" aria-current={route.name === 'settings' ? 'page' : undefined}>
+        <Settings size={16} aria-hidden />
+        Settings
       </a>
     </nav>
   )

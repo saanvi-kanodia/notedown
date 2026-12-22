@@ -11,40 +11,110 @@ import { setSetting } from '../db'
 const dateFmt = (t: number) =>
   new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 
+/** "Edited 12:21" today, "Edited yesterday", else "Edited 18 Dec". */
+function edited(t: number) {
+  const d = new Date(t)
+  const today = new Date()
+  const yest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
+  if (d.toDateString() === today.toDateString()) return `Edited ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}`
+  if (d.toDateString() === yest.toDateString()) return 'Edited yesterday'
+  return `Edited ${d.toLocaleDateString([], { day: 'numeric', month: 'short' })}`
+}
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+
 export function HomeView({ tree }: { tree: Tree }) {
   const recent = tree.all
     .filter((n) => n.kind === 'page' && tree.visible(n))
     .sort((a, b) => b.updatedAt - a.updatedAt)
-    .slice(0, 12)
+    .slice(0, 9)
+  const ids = recent.map((n) => n.id).join(',')
+  const texts = useLiveQuery(
+    async () => {
+      const docs = await db.docs.bulkGet(ids ? ids.split(',') : [])
+      return new Map(docs.filter((d) => !!d).map((d) => [d!.id, d!.text.slice(0, 220)]))
+    },
+    [ids],
+  )
+  const notebooks = tree.kids(null)
+  const counts = (nb: TreeNode) => {
+    let sections = 0
+    let pages = 0
+    const walk = (id: string) =>
+      tree.kids(id).forEach((k) => {
+        if (k.kind === 'section') sections++
+        else pages++
+        walk(k.id)
+      })
+    walk(nb.id)
+    return `${plural(sections, 'section')}, ${plural(pages, 'page')}`
+  }
+
   return (
     <div className="sheet">
       <div className="view">
         <div className="view-head">
-          <h1>Recent pages</h1>
+          <h1>Home</h1>
           <button className="ghost" onClick={() => void newPage()}>
             <Plus size={16} aria-hidden />
             New page
           </button>
         </div>
+        <h2>Recent pages</h2>
         {recent.length === 0 ? (
           <p className="empty">No pages yet. Make one with New page.</p>
         ) : (
-          <div className="list">
-            {recent.map((n) => (
-              <a key={n.id} className="list-row" href={`#/page/${n.id}`}>
-                <FileText size={17} aria-hidden className="lr-icon" />
-                <span className="lr-text">
-                  <span className="lr-title">{n.title || 'Untitled'}</span>
-                  <span className="lr-sub">{pathOf(n, tree.byId).map((p) => p.title || 'Untitled').join(' / ')}</span>
-                </span>
-                <span className="lr-meta">{dateFmt(n.updatedAt)}</span>
-              </a>
-            ))}
+          <div className="cards">
+            {recent.map((n) => {
+              const path = pathOf(n, tree.byId)
+              const nb = path[0]
+              return (
+                <a key={n.id} className="card" href={`#/page/${n.id}`}>
+                  <span className="card-meta">
+                    {nb && <span className="swatch-nb" style={{ background: nb.color }} />}
+                    <span className="card-path">{path.map((p) => p.title || 'Untitled').join(' / ')}</span>
+                  </span>
+                  <span className="card-title">{n.title || 'Untitled'}</span>
+                  <span className="card-snip">{texts?.get(n.id) || 'Empty page'}</span>
+                  <span className="card-meta card-foot">{edited(n.updatedAt)}</span>
+                </a>
+              )
+            })}
           </div>
+        )}
+        {notebooks.length > 0 && (
+          <>
+            <h2>Notebooks</h2>
+            <div className="cards">
+              {notebooks.map((nb) => (
+                <button key={nb.id} className="card card-nb" onClick={() => openNotebook(nb, tree)}>
+                  <span className="nb-bar" style={{ background: nb.color }} />
+                  <span className="card-text">
+                    <span className="card-title">{nb.title || 'Untitled'}</span>
+                    <span className="card-meta">{counts(nb)}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
         )}
       </div>
     </div>
   )
+}
+
+/** Open a notebook from Home: its newest page if it has one, else expand it in the sidebar. */
+function openNotebook(nb: TreeNode, tree: Tree) {
+  const pages: TreeNode[] = []
+  const walk = (id: string) =>
+    tree.kids(id).forEach((k) => {
+      if (k.kind === 'page') pages.push(k)
+      walk(k.id)
+    })
+  walk(nb.id)
+  const newest = pages.sort((a, b) => b.updatedAt - a.updatedAt)[0]
+  if (newest) location.hash = `#/page/${newest.id}`
+  else useUI.getState().toggle(nb.id, true)
 }
 
 const kindIcon = (n: TreeNode) =>

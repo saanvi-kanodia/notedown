@@ -1,4 +1,4 @@
-import { FileText, Palette as PaletteIcon, Plus, Search, Settings } from 'lucide-react'
+import { Palette as PaletteIcon, Plus, Search, Settings } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { newPage } from './actions'
 import { ConfirmHost, Menu, ToastHost } from './components/Popups'
@@ -44,11 +44,9 @@ export default function App() {
   return (
     <div className="app">
       <Backdrop />
+      <Sidebar tree={tree} />
+      <div className="col">
       <header className="bar">
-        <a className="brand" href="#/">
-          <FileText size={22} aria-hidden />
-          NoteDown
-        </a>
         <button className="search-field" onClick={() => setPalette(true)}>
           <Search size={16} aria-hidden />
           Search notes
@@ -87,17 +85,12 @@ export default function App() {
               ]}
             />
           )}
-          <button className="tb" aria-label="Settings" title="Settings" aria-pressed={route.name === 'settings'} onClick={() => go('/settings')}>
-            <Settings size={17} aria-hidden />
-          </button>
           <button className="ink" title="New page  ⌥⌘N" onClick={() => void newPage(route.name === 'page' ? route.id : undefined)}>
             <Plus size={16} aria-hidden />
             New
           </button>
         </div>
       </header>
-      <div className="body">
-        <Sidebar tree={tree} />
         <main className="main">
           {!tree ? null : route.name === 'page' ? (
             <PageView id={route.id} tree={tree} />
