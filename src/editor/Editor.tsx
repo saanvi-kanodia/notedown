@@ -17,6 +17,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Menu, type MenuItem } from '../components/Popups'
 import { Drawing, usePen } from './drawing'
+import { FindBar, FindReplace, useFind } from './find'
 import { InkTools, PageInkLayer, useInkMode, usePageInk } from './pageink'
 import { Callout, imageToDataUrl, PageLink } from './nodes'
 import { pickImage, SlashCommand } from './slash'
@@ -40,7 +41,12 @@ interface Props {
   header?: React.ReactNode
 }
 
-const EDITOR_PROPS = { attributes: { 'aria-label': 'Page content', spellcheck: 'true' } }
+// The pinned header covers the top of the page, so scrolling to a match leaves room for it.
+const EDITOR_PROPS = {
+  attributes: { 'aria-label': 'Page content', spellcheck: 'true' },
+  scrollMargin: { top: 200, bottom: 80, left: 0, right: 0 },
+  scrollThreshold: { top: 200, bottom: 80, left: 0, right: 0 },
+}
 
 const countWords = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0)
 
@@ -80,6 +86,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
         Callout,
         PageLink,
         Drawing,
+        FindReplace,
         SlashCommand.configure({ pageId }),
         FileHandler.configure({
           allowedMimeTypes: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'],
@@ -118,6 +125,22 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
     editorRef.current = editor
   }, [editor, editorRef])
 
+  // ⌘F finds in this page, ⌥⌘F finds and replaces. The selected words start the search.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.code !== 'KeyF' || e.shiftKey) return
+      e.preventDefault()
+      const { from, to } = editor.state.selection
+      const picked = from !== to ? editor.state.doc.textBetween(from, to, ' ').slice(0, 200) : ''
+      useFind.getState().show(e.altKey, picked.includes('\n') ? '' : picked)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      useFind.getState().hide()
+    }
+  }, [editor])
+
   // Save anything still waiting when you leave the page or close the tab.
   useEffect(() => {
     const flush = () => {
@@ -136,6 +159,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
       <div className="sticky-head">
         {header}
         {inking ? <InkTools ink={ink} /> : <Toolbar editor={editor} />}
+        {!inking && <FindBar editor={editor} />}
       </div>
       <div className="doc" ref={docRef}>
         {title}
