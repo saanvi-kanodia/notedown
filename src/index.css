@@ -288,7 +288,9 @@ svg.lucide { flex: none; }
 /* The top bar: search and actions sit at the right, over the panel's edges. On photo themes they are glass chips. */
 .bar { position: relative; z-index: 3; flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-height: 36px; padding: var(--bar-pad); margin: 0 var(--inset); }
 .bar-actions { display: flex; align-items: center; gap: 2px; height: 36px; box-sizing: border-box; padding: 0 2px; }
-.bar :is(.search-field, .bar-actions) { border: 1px solid var(--chip-line); border-radius: 10px; background: var(--chip-bg); backdrop-filter: var(--chip-blur); box-shadow: var(--chip-shadow); }
+.bar-left { display: flex; align-items: center; gap: 2px; height: 36px; box-sizing: border-box; margin-right: auto; padding: 0 10px 0 2px; }
+.bar-left .wordmark { padding: 0 4px; font-size: 21px; color: var(--ink); }
+.bar :is(.search-field, .bar-actions, .bar-left) { border: 1px solid var(--chip-line); border-radius: 10px; background: var(--chip-bg); backdrop-filter: var(--chip-blur); box-shadow: var(--chip-shadow); }
 .bar-actions .ink { height: 30px; }
 :root[data-theme='white'] .bar-actions, :root:not([data-theme]) .bar-actions { padding: 0; }
 .search-field {
@@ -332,13 +334,16 @@ svg.lucide { flex: none; }
   background: var(--side-bg); border-right: 1px solid var(--side-line); backdrop-filter: var(--side-blur);
   color: var(--side-ink); text-shadow: var(--side-shadow);
 }
+.side-top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 60px; margin: 0 0 6px; }
+.side-top .tb { color: var(--side-muted); }
 .wordmark {
-  flex: none; display: flex; align-items: center; height: 60px; margin: 0 0 6px; padding: 0 8px; color: var(--side-strong); text-decoration: none;
+  flex: none; display: flex; align-items: center; height: 100%; padding: 0 8px; color: var(--side-strong); text-decoration: none;
   font-family: var(--font-serif); font-size: 23px; line-height: 1; letter-spacing: -0.015em;
 }
 .wordmark .wm-a { font-weight: 650; }
 .wordmark .wm-b { font-weight: 400; }
-.wordmark:hover { color: var(--side-strong); }
+.side .wordmark:hover { color: var(--side-strong); }
+.bar-left .wordmark:hover { color: var(--ink); }
 /* Side margins stay; top and bottom keep only the frame gap, so the panel uses the full height. */
 .main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 var(--inset); }
 /* The sheet scrolls by itself, so the toolbar sticks to its top and the footer to its bottom. */

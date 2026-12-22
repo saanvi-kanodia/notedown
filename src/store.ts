@@ -51,6 +51,8 @@ interface UI {
   closeConfirm: () => void
   toast: Toast | null
   showToast: (t: Toast | null) => void
+  sideOpen: boolean
+  setSide: (open: boolean) => void
 }
 
 const savedExpanded = (() => {
@@ -77,6 +79,11 @@ export const useUI = create<UI>((set, get) => ({
   confirm: null,
   ask: (req) => set({ confirm: req }),
   closeConfirm: () => set({ confirm: null }),
+  sideOpen: localStorage.getItem('nd-side') !== 'closed',
+  setSide: (open) => {
+    localStorage.setItem('nd-side', open ? 'open' : 'closed')
+    set({ sideOpen: open })
+  },
   toast: null,
   showToast: (t) => {
     window.clearTimeout(toastTimer)

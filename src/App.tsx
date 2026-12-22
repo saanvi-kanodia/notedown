@@ -1,4 +1,4 @@
-import { Palette as PaletteIcon, Plus, Search, Settings } from 'lucide-react'
+import { PanelLeftOpen, Palette as PaletteIcon, Plus, Search, Settings } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { newPage } from './actions'
 import { ConfirmHost, Menu, ToastHost } from './components/Popups'
@@ -15,6 +15,7 @@ export default function App() {
   const prefs = usePrefs()
   const route = useRoute()
   const setPalette = useUI((s) => s.setPalette)
+  const sideOpen = useUI((s) => s.sideOpen)
   const [themeMenu, setThemeMenu] = useState<HTMLElement | null>(null)
   useApplyPrefs(prefs)
 
@@ -27,6 +28,9 @@ export default function App() {
         if (inEditor && !window.getSelection()?.isCollapsed) return
         e.preventDefault()
         setPalette(!useUI.getState().paletteOpen)
+      } else if (mod && e.key === '\\') {
+        e.preventDefault()
+        useUI.getState().setSide(!useUI.getState().sideOpen)
       } else if (mod && e.altKey && e.code === 'KeyN') {
         e.preventDefault()
         void newPage(route.name === 'page' ? route.id : undefined)
@@ -44,9 +48,20 @@ export default function App() {
   return (
     <div className="app">
       <Backdrop />
-      <Sidebar tree={tree} />
+      {sideOpen && <Sidebar tree={tree} />}
       <div className="col">
       <header className="bar">
+        {!sideOpen && (
+          <div className="bar-left">
+            <button className="tb" aria-label="Show sidebar" title="Show sidebar  ⌘\" onClick={() => useUI.getState().setSide(true)}>
+              <PanelLeftOpen size={17} aria-hidden />
+            </button>
+            <a className="wordmark" href="#/" aria-label="NoteDown, home">
+              <span className="wm-a">Note</span>
+              <span className="wm-b">Down</span>
+            </a>
+          </div>
+        )}
         <button className="search-field" onClick={() => setPalette(true)}>
           <Search size={16} aria-hidden />
           Search notes
