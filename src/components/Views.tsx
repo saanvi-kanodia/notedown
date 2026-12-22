@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, FileText, Folder, Notebook, Plus, RotateCcw, Trash2, Upload, X } from 'lucide-react'
+import { Check, FileText, Folder, Notebook, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
 import { useRef } from 'react'
 import { deleteForever, newPage } from '../actions'
 import { db, emptyTrash, pathOf, restoreNode, type TreeNode } from '../db'
@@ -7,12 +7,13 @@ import { currentBackdrop, setBackdrop, setTheme, useCustomBackdropUrl, usePrefs,
 import { useUI } from '../store'
 import { backdropThumb, THEMES, type PageFont, type Theme } from '../themes'
 import { setSetting } from '../db'
+import { deleteNoteForever, restoreNote, useTrashedNotes } from '../notes'
 
 const dateFmt = (t: number) =>
   new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 
 /** "Edited 12:21" today, "Edited yesterday", else "Edited 18 Dec". */
-function edited(t: number) {
+export function edited(t: number) {
   const d = new Date(t)
   const today = new Date()
   const yest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
@@ -122,18 +123,20 @@ const kindIcon = (n: TreeNode) =>
 
 export function TrashView({ tree }: { tree: Tree }) {
   const ask = useUI((s) => s.ask)
+  const notes = useTrashedNotes() ?? []
+  const total = tree.trashed.length + notes.length
   return (
     <div className="sheet">
       <div className="view">
         <div className="view-head">
           <h1>Trash</h1>
-          {tree.trashed.length > 0 && (
+          {total > 0 && (
             <button
               className="ghost"
               onClick={() =>
                 ask({
                   title: 'Empty the trash?',
-                  body: `${tree.trashed.length} item${tree.trashed.length === 1 ? '' : 's'} and everything in them will be deleted. This cannot be undone.`,
+                  body: `${total} item${total === 1 ? '' : 's'} and everything in them will be deleted. This cannot be undone.`,
                   confirm: 'Empty trash',
                   onConfirm: emptyTrash,
                 })
@@ -144,10 +147,32 @@ export function TrashView({ tree }: { tree: Tree }) {
             </button>
           )}
         </div>
-        {tree.trashed.length === 0 ? (
+        {total === 0 ? (
           <p className="empty">The trash is empty.</p>
         ) : (
           <div className="list">
+            {notes.map((n) => {
+              const name = n.title.trim() || (n.items ? n.items.map((i) => i.text) : n.body.split('\n')).find((l) => l.trim()) || 'Untitled note'
+              return (
+                <div key={n.id} className="list-row">
+                  <span className="lr-icon">
+                    <StickyNote size={17} aria-hidden />
+                  </span>
+                  <span className="lr-text">
+                    <span className="lr-title">{name}</span>
+                    <span className="lr-sub">Quick note, deleted {dateFmt(n.trashedAt ?? 0)}</span>
+                  </span>
+                  <button className="tb" onClick={() => void restoreNote(n.id)}>
+                    <RotateCcw size={15} aria-hidden />
+                    Restore
+                  </button>
+                  <button className="tb warn" onClick={() => deleteNoteForever(n)}>
+                    <X size={15} aria-hidden />
+                    Delete forever
+                  </button>
+                </div>
+              )
+            })}
             {tree.trashed.map((n) => {
               const where = pathOf(n, tree.byId).map((p) => p.title || 'Untitled').join(' / ')
               return (
@@ -213,6 +238,7 @@ export function SettingsView() {
   const customUrl = useCustomBackdropUrl()
   const fileRef = useRef<HTMLInputElement>(null)
   const pageCount = useLiveQuery(() => db.nodes.where('kind').equals('page').count(), [])
+  const noteCount = useLiveQuery(() => db.notes.count(), [])
 
   const upload = async (f: File) => {
     await db.files.put({ id: 'custom-backdrop', blob: f, name: f.name, type: f.type, createdAt: Date.now() })
@@ -305,7 +331,7 @@ export function SettingsView() {
                   }}
                 />
                 <p className="note">
-                  {theme.id === 'space' ? 'Photos: NASA, public domain.' : 'Credits show at the bottom right of the screen.'} Your own photo stays on this Mac.
+                  Your own photo stays on this Mac.
                   {customUrl && (
                     <>
                       {' '}
@@ -339,7 +365,7 @@ export function SettingsView() {
 
             <h2>Storage</h2>
             <p className="muted">
-              Everything is saved in this browser on this Mac. {pageCount ?? 0} {pageCount === 1 ? "page" : "pages"} so far.
+              Everything is saved in this browser on this Mac: {plural(pageCount ?? 0, 'page')} and {plural(noteCount ?? 0, 'quick note')} so far.
             </p>
           </div>
         </div>

@@ -1,12 +1,18 @@
 import { useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 
-/* ---------- Hash routes: #/page/<id>, #/trash, #/settings, #/ ---------- */
-export type Route = { name: 'home' } | { name: 'page'; id: string } | { name: 'trash' } | { name: 'settings' }
+/* ---------- Hash routes: #/page/<id>, #/notes, #/notes/archive, #/trash, #/settings, #/ ---------- */
+export type Route =
+  | { name: 'home' }
+  | { name: 'page'; id: string }
+  | { name: 'notes'; archive: boolean }
+  | { name: 'trash' }
+  | { name: 'settings' }
 
 function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/')
   if (parts[0] === 'page' && parts[1]) return { name: 'page', id: parts[1] }
+  if (parts[0] === 'notes') return { name: 'notes', archive: parts[1] === 'archive' }
   if (parts[0] === 'trash') return { name: 'trash' }
   if (parts[0] === 'settings') return { name: 'settings' }
   return { name: 'home' }
@@ -53,6 +59,12 @@ interface UI {
   showToast: (t: Toast | null) => void
   sideOpen: boolean
   setSide: (open: boolean) => void
+  /** The quick note open in the editor dialog. */
+  openNote: string | null
+  setOpenNote: (id: string | null) => void
+  /** Asks the Quick notes board to open its composer, as text or as a checklist. */
+  compose: 'text' | 'checklist' | null
+  setCompose: (kind: 'text' | 'checklist' | null) => void
 }
 
 const savedExpanded = (() => {
@@ -84,6 +96,10 @@ export const useUI = create<UI>((set, get) => ({
     localStorage.setItem('nd-side', open ? 'open' : 'closed')
     set({ sideOpen: open })
   },
+  openNote: null,
+  setOpenNote: (id) => set({ openNote: id }),
+  compose: null,
+  setCompose: (kind) => set({ compose: kind }),
   toast: null,
   showToast: (t) => {
     window.clearTimeout(toastTimer)

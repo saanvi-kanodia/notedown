@@ -42,6 +42,8 @@ export function Menu({ anchor, items, onClose }: { anchor: HTMLElement; items: (
     if (e.key === 'ArrowDown') btns[(i + 1) % btns.length]?.focus()
     else if (e.key === 'ArrowUp') btns[(i - 1 + btns.length) % btns.length]?.focus()
     else if (e.key === 'Escape') {
+      // Close only the menu, not a dialog it sits in.
+      e.stopPropagation()
       onClose()
       anchor.focus()
     } else return
@@ -139,5 +141,61 @@ export function ToastHost() {
         </button>
       )}
     </div>
+  )
+}
+
+/** A small panel placed under (or above) a button: closes on Escape or a click outside, and returns focus to the button. */
+export function Popover({
+  anchor,
+  onClose,
+  label,
+  className,
+  children,
+}: {
+  anchor: HTMLElement
+  onClose: () => void
+  label: string
+  className?: string
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState({ top: -999, left: -999 })
+
+  useLayoutEffect(() => {
+    const r = anchor.getBoundingClientRect()
+    const el = ref.current!
+    const h = el.offsetHeight
+    const w = el.offsetWidth
+    const top = r.bottom + 6 + h > window.innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6
+    const left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8)
+    setPos({ top, left })
+    el.querySelector<HTMLElement>('input, button')?.focus()
+  }, [anchor])
+
+  useEffect(() => {
+    const down = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node) && !anchor.contains(e.target as Node)) onClose()
+    }
+    document.addEventListener('mousedown', down)
+    return () => document.removeEventListener('mousedown', down)
+  }, [anchor, onClose])
+
+  return createPortal(
+    <div
+      ref={ref}
+      className={`popover${className ? ` ${className}` : ''}`}
+      role="dialog"
+      aria-label={label}
+      style={pos}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        e.stopPropagation()
+        onClose()
+        anchor.focus()
+      }}
+    >
+      {children}
+    </div>,
+    document.body,
   )
 }

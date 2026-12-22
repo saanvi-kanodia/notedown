@@ -1,5 +1,5 @@
 import MiniSearch from 'minisearch'
-import { FilePlus2, FileText, FolderPlus, Palette as PaletteIcon, Search, Settings, Trash2 } from 'lucide-react'
+import { Archive, FilePlus2, FileText, FolderPlus, Palette as PaletteIcon, Search, Settings, SquareCheck, StickyNote, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { newNotebook, newPage } from '../actions'
@@ -7,10 +7,11 @@ import { db, pathOf } from '../db'
 import { setTheme, type Tree } from '../data'
 import { go, useRoute, useUI } from '../store'
 import { THEMES } from '../themes'
+import { composeNote } from './Board'
 
 interface Hit {
   key: string
-  group: 'Pages' | 'Commands'
+  group: 'Pages' | 'Quick notes' | 'Commands'
   title: string
   sub?: string
   icon: ReactNode
@@ -20,6 +21,7 @@ interface Hit {
 
 interface IndexDoc {
   id: string
+  kind: 'page' | 'note'
   title: string
   text: string
 }
@@ -52,14 +54,21 @@ function PaletteDialog({ tree }: { tree: Tree }) {
   // Index every page's title and text when the palette opens.
   useEffect(() => {
     let alive = true
-    db.docs.toArray().then((rows) => {
+    Promise.all([db.docs.toArray(), db.notes.toArray()]).then(([rows, notes]) => {
       if (!alive) return
       const text = new Map(rows.map((r) => [r.id, r.text]))
-      setDocs(
-        tree.all
+      setDocs([
+        ...tree.all
           .filter((n) => n.kind === 'page' && tree.visible(n))
-          .map((n) => ({ id: n.id, title: n.title || 'Untitled', text: text.get(n.id) ?? '' })),
-      )
+          .map((n) => ({ id: n.id, kind: 'page' as const, title: n.title || 'Untitled', text: text.get(n.id) ?? '' })),
+        ...notes
+          .filter((n) => !n.trashedAt)
+          .map((n) => {
+            const lines = n.items ? n.items.map((i) => i.text) : n.body.split('\n')
+            const first = n.title.trim() || lines.find((l) => l.trim()) || 'Untitled note'
+            return { id: n.id, kind: 'note' as const, title: first, text: [n.body, ...(n.items ?? []).map((i) => i.text), ...n.labels].join('\n') }
+          }),
+      ])
     })
     return () => {
       alive = false
@@ -70,7 +79,7 @@ function PaletteDialog({ tree }: { tree: Tree }) {
     if (!docs) return null
     const ms = new MiniSearch<IndexDoc>({
       fields: ['title', 'text'],
-      storeFields: ['title'],
+      storeFields: ['title', 'kind'],
       searchOptions: { boost: { title: 3 }, prefix: true, fuzzy: 0.2, combineWith: 'AND' },
     })
     ms.addAll(docs)
@@ -80,6 +89,8 @@ function PaletteDialog({ tree }: { tree: Tree }) {
   const currentPage = route.name === 'page' ? route.id : undefined
   const commands: Hit[] = [
     { key: 'c-new', group: 'Commands', title: 'New page', icon: <FilePlus2 size={16} />, run: () => void newPage(currentPage) },
+    { key: 'c-qn', group: 'Commands', title: 'New quick note', icon: <StickyNote size={16} />, run: () => composeNote('text') },
+    { key: 'c-cl', group: 'Commands', title: 'New checklist', icon: <SquareCheck size={16} />, run: () => composeNote('checklist') },
     { key: 'c-nb', group: 'Commands', title: 'New notebook', icon: <FolderPlus size={16} />, run: () => void newNotebook() },
     { key: 'c-theme', group: 'Commands', title: 'Change theme', icon: <PaletteIcon size={16} />, run: () => go('/settings') },
     ...THEMES.map((t) => ({
@@ -89,6 +100,8 @@ function PaletteDialog({ tree }: { tree: Tree }) {
       icon: <PaletteIcon size={16} />,
       run: () => void setTheme(t.id),
     })),
+    { key: 'c-notes', group: 'Commands', title: 'Open quick notes', icon: <StickyNote size={16} />, run: () => go('/notes') },
+    { key: 'c-arch', group: 'Commands', title: 'Open archive', icon: <Archive size={16} />, run: () => go('/notes/archive') },
     { key: 'c-trash', group: 'Commands', title: 'Open trash', icon: <Trash2 size={16} />, run: () => go('/trash') },
     { key: 'c-set', group: 'Commands', title: 'Settings', icon: <Settings size={16} />, run: () => go('/settings') },
   ]
@@ -117,7 +130,22 @@ function PaletteDialog({ tree }: { tree: Tree }) {
         .map((n) => pageHit(n.id, n.title || 'Untitled'))
       return [...recent, ...commands.slice(0, 3)]
     }
-    const pages = index ? index.search(query).slice(0, 20).map((r) => pageHit(r.id as string, r.title as string, r.terms)) : []
+    const noteHit = (id: string, title: string, terms?: string[]): Hit => ({
+      key: id,
+      group: 'Quick notes',
+      title,
+      icon: <StickyNote size={16} />,
+      run: () => {
+        go('/notes')
+        useUI.getState().setOpenNote(id)
+      },
+      terms,
+    })
+    const found = index ? index.search(query).slice(0, 24) : []
+    const pages = [
+      ...found.filter((r) => r.kind === 'page').map((r) => pageHit(r.id as string, r.title as string, r.terms)),
+      ...found.filter((r) => r.kind === 'note').map((r) => noteHit(r.id as string, r.title as string, r.terms)),
+    ]
     const ql = query.toLowerCase()
     const cmds = commands.filter((c) => c.title.toLowerCase().includes(ql))
     return [...pages, ...cmds]
@@ -152,7 +180,7 @@ function PaletteDialog({ tree }: { tree: Tree }) {
           <input
             ref={inputRef}
             value={q}
-            placeholder="Search pages or type a command"
+            placeholder="Search pages and notes, or type a command"
             aria-label="Search"
             role="combobox"
             aria-expanded="true"

@@ -32,6 +32,31 @@ export interface FileRow {
   createdAt: number
 }
 
+/** A Keep-style quick note: text or a checklist, on the Quick notes board. */
+export interface ListItem {
+  id: string
+  text: string
+  done: boolean
+}
+
+export interface QuickNote {
+  id: string
+  title: string
+  body: string
+  /** Set when the note is a checklist; body is then unused. */
+  items: ListItem[] | null
+  color: NoteColor | null
+  labels: string[]
+  pinned: boolean
+  archived: boolean
+  trashedAt: number | null
+  createdAt: number
+  updatedAt: number
+}
+
+export const NOTE_COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'] as const
+export type NoteColor = (typeof NOTE_COLORS)[number]
+
 export interface Setting {
   key: string
   value: unknown
@@ -42,6 +67,7 @@ class NoteDB extends Dexie {
   docs!: Table<Doc, string>
   files!: Table<FileRow, string>
   settings!: Table<Setting, string>
+  notes!: Table<QuickNote, string>
 
   constructor() {
     super('notedown')
@@ -51,6 +77,7 @@ class NoteDB extends Dexie {
       files: 'id',
       settings: 'key',
     })
+    this.version(2).stores({ notes: 'id, createdAt' })
   }
 }
 
@@ -131,6 +158,7 @@ export async function purgeNode(id: string) {
 export async function emptyTrash() {
   const trashed = await db.nodes.filter((n) => !!n.trashedAt).toArray()
   for (const n of trashed) await purgeNode(n.id)
+  await db.notes.filter((n) => !!n.trashedAt).delete()
 }
 
 /** True when the node or one of its ancestors is in the trash. */

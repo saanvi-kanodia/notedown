@@ -1,10 +1,11 @@
-import { PanelLeftOpen, Palette as PaletteIcon, Plus, Search, Settings } from 'lucide-react'
+import { FileText, Palette as PaletteIcon, Plus, Search, Settings, SquareCheck, StickyNote } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { newPage } from './actions'
+import { BoardView, composeNote, NoteDialogHost } from './components/Board'
 import { ConfirmHost, Menu, ToastHost } from './components/Popups'
 import { Palette } from './components/Palette'
 import { PageView } from './components/PageView'
-import { Sidebar } from './components/Sidebar'
+import { Rail, Sidebar } from './components/Sidebar'
 import { HomeView, SettingsView, TrashView } from './components/Views'
 import { currentBackdrop, setTheme, useApplyPrefs, useCustomBackdropUrl, usePrefs, useTree } from './data'
 import { go, useRoute, useUI } from './store'
@@ -17,6 +18,7 @@ export default function App() {
   const setPalette = useUI((s) => s.setPalette)
   const sideOpen = useUI((s) => s.sideOpen)
   const [themeMenu, setThemeMenu] = useState<HTMLElement | null>(null)
+  const [newMenu, setNewMenu] = useState<HTMLElement | null>(null)
   useApplyPrefs(prefs)
 
   useEffect(() => {
@@ -40,7 +42,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [setPalette, route])
 
-  const title = route.name === 'page' ? tree?.byId.get(route.id)?.title || 'Untitled' : null
+  const title =
+    route.name === 'page' ? tree?.byId.get(route.id)?.title || 'Untitled' : route.name === 'notes' ? (route.archive ? 'Archive' : 'Quick notes') : null
   useEffect(() => {
     document.title = title ? `${title} – NoteDown` : 'NoteDown'
   }, [title])
@@ -48,20 +51,9 @@ export default function App() {
   return (
     <div className="app">
       <Backdrop />
-      {sideOpen && <Sidebar tree={tree} />}
+      {sideOpen ? <Sidebar tree={tree} /> : <Rail tree={tree} />}
       <div className="col">
       <header className="bar">
-        {!sideOpen && (
-          <div className="bar-left">
-            <button className="tb" aria-label="Show sidebar" title="Show sidebar  ⌘\" onClick={() => useUI.getState().setSide(true)}>
-              <PanelLeftOpen size={17} aria-hidden />
-            </button>
-            <a className="wordmark" href="#/" aria-label="NoteDown, home">
-              <span className="wm-a">Note</span>
-              <span className="wm-b">Down</span>
-            </a>
-          </div>
-        )}
         <button className="search-field" onClick={() => setPalette(true)}>
           <Search size={16} aria-hidden />
           Search notes
@@ -100,15 +92,28 @@ export default function App() {
               ]}
             />
           )}
-          <button className="ink" title="New page  ⌥⌘N" onClick={() => void newPage(route.name === 'page' ? route.id : undefined)}>
+          <button className="ink" aria-haspopup="menu" aria-expanded={!!newMenu} onClick={(e) => setNewMenu(newMenu ? null : e.currentTarget)}>
             <Plus size={16} aria-hidden />
             New
           </button>
+          {newMenu && (
+            <Menu
+              anchor={newMenu}
+              onClose={() => setNewMenu(null)}
+              items={[
+                { label: 'Page', icon: <FileText size={15} aria-hidden />, run: () => void newPage(route.name === 'page' ? route.id : undefined) },
+                { label: 'Quick note', icon: <StickyNote size={15} aria-hidden />, run: () => composeNote('text') },
+                { label: 'Checklist', icon: <SquareCheck size={15} aria-hidden />, run: () => composeNote('checklist') },
+              ]}
+            />
+          )}
         </div>
       </header>
         <main className="main">
           {!tree ? null : route.name === 'page' ? (
             <PageView id={route.id} tree={tree} />
+          ) : route.name === 'notes' ? (
+            <BoardView key={String(route.archive)} archive={route.archive} />
           ) : route.name === 'trash' ? (
             <TrashView tree={tree} />
           ) : route.name === 'settings' ? (
@@ -119,6 +124,7 @@ export default function App() {
         </main>
       </div>
       <Palette tree={tree} />
+      <NoteDialogHost />
       <ConfirmHost />
       <ToastHost />
     </div>

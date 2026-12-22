@@ -1,4 +1,4 @@
-import { ChevronRight, FileText, House, MoreHorizontal, PanelLeftClose, Pencil, Plus, Settings, Trash2 } from 'lucide-react'
+import { ChevronRight, FileText, House, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Settings, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { moveToTrash, newChild, newNotebook } from '../actions'
 import { renameNode, type TreeNode } from '../db'
@@ -23,6 +23,10 @@ export function Sidebar({ tree }: { tree: Tree | undefined }) {
       <a className="nav-link" href="#/" aria-current={route.name === 'home' ? 'page' : undefined}>
         <House size={16} aria-hidden />
         Home
+      </a>
+      <a className="nav-link" href="#/notes" aria-current={route.name === 'notes' ? 'page' : undefined}>
+        <LayoutDashboard size={16} aria-hidden />
+        Quick notes
       </a>
       <div className="nav-label">
         Notebooks
@@ -207,5 +211,43 @@ function RenameInput({ node, onDone }: { node: TreeNode; onDone: () => void }) {
         if (e.key === 'Escape') onDone()
       }}
     />
+  )
+}
+
+/** The sidebar folded to a slim rail: the same places as icons, and each notebook as its colour. */
+export function Rail({ tree }: { tree: Tree | undefined }) {
+  const route = useRoute()
+  const notebooks = tree?.kids(null) ?? []
+  const expand = (nbId?: string) => {
+    if (nbId) useUI.getState().toggle(nbId, true)
+    useUI.getState().setSide(true)
+  }
+  return (
+    <nav className="side rail" aria-label="Notebooks">
+      <div className="side-top">
+        <button className="tb" aria-label="Show sidebar" title="Show sidebar  ⌘\" onClick={() => expand()}>
+          <PanelLeftOpen size={17} aria-hidden />
+        </button>
+      </div>
+      <a className="nav-link" href="#/" aria-label="Home" title="Home" aria-current={route.name === 'home' ? 'page' : undefined}>
+        <House size={16} aria-hidden />
+      </a>
+      <a className="nav-link" href="#/notes" aria-label="Quick notes" title="Quick notes" aria-current={route.name === 'notes' ? 'page' : undefined}>
+        <LayoutDashboard size={16} aria-hidden />
+      </a>
+      <span className="rail-sep" aria-hidden />
+      {notebooks.map((nb) => (
+        <button key={nb.id} className="nav-link" aria-label={nb.title || 'Untitled'} title={nb.title || 'Untitled'} onClick={() => expand(nb.id)}>
+          <span className="swatch-nb" style={{ background: nb.color }} aria-hidden />
+        </button>
+      ))}
+      <div style={{ flex: 1, minHeight: 24 }} />
+      <a className="nav-link" href="#/trash" aria-label="Trash" title="Trash" aria-current={route.name === 'trash' ? 'page' : undefined}>
+        <Trash2 size={16} aria-hidden />
+      </a>
+      <a className="nav-link" href="#/settings" aria-label="Settings" title="Settings" aria-current={route.name === 'settings' ? 'page' : undefined}>
+        <Settings size={16} aria-hidden />
+      </a>
+    </nav>
   )
 }
