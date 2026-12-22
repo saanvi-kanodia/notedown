@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, FilePlus2, FileText, Folder, Notebook, RotateCcw, Trash2, Upload, X } from 'lucide-react'
+import { Check, FileText, Folder, Notebook, Plus, RotateCcw, Trash2, Upload, X } from 'lucide-react'
 import { useRef } from 'react'
 import { deleteForever, newPage } from '../actions'
 import { db, emptyTrash, pathOf, restoreNode, type TreeNode } from '../db'
@@ -19,10 +19,10 @@ export function HomeView({ tree }: { tree: Tree }) {
   return (
     <div className="sheet">
       <div className="view">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-          <h1 style={{ margin: 0 }}>Recent pages</h1>
-          <button className="ink" style={{ marginLeft: 'auto' }} onClick={() => void newPage()}>
-            <FilePlus2 size={16} aria-hidden />
+        <div className="view-head">
+          <h1>Recent pages</h1>
+          <button className="ghost" onClick={() => void newPage()}>
+            <Plus size={16} aria-hidden />
             New page
           </button>
         </div>
@@ -32,12 +32,12 @@ export function HomeView({ tree }: { tree: Tree }) {
           <div className="list">
             {recent.map((n) => (
               <a key={n.id} className="list-row" href={`#/page/${n.id}`}>
-                <FileText size={17} aria-hidden className="muted" />
+                <FileText size={17} aria-hidden className="lr-icon" />
                 <span className="lr-text">
                   <span className="lr-title">{n.title || 'Untitled'}</span>
                   <span className="lr-sub">{pathOf(n, tree.byId).map((p) => p.title || 'Untitled').join(' / ')}</span>
                 </span>
-                <span className="mono muted">{dateFmt(n.updatedAt)}</span>
+                <span className="lr-meta">{dateFmt(n.updatedAt)}</span>
               </a>
             ))}
           </div>
@@ -55,12 +55,11 @@ export function TrashView({ tree }: { tree: Tree }) {
   return (
     <div className="sheet">
       <div className="view">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-          <h1 style={{ margin: 0 }}>Trash</h1>
+        <div className="view-head">
+          <h1>Trash</h1>
           {tree.trashed.length > 0 && (
             <button
               className="ghost"
-              style={{ marginLeft: 'auto' }}
               onClick={() =>
                 ask({
                   title: 'Empty the trash?',
@@ -83,7 +82,7 @@ export function TrashView({ tree }: { tree: Tree }) {
               const where = pathOf(n, tree.byId).map((p) => p.title || 'Untitled').join(' / ')
               return (
                 <div key={n.id} className="list-row">
-                  <span className="muted">{kindIcon(n)}</span>
+                  <span className="lr-icon">{kindIcon(n)}</span>
                   <span className="lr-text">
                     <span className="lr-title">{n.title || 'Untitled'}</span>
                     <span className="lr-sub">
@@ -94,7 +93,8 @@ export function TrashView({ tree }: { tree: Tree }) {
                     <RotateCcw size={15} aria-hidden />
                     Restore
                   </button>
-                  <button className="tb" style={{ color: 'var(--danger)' }} onClick={() => deleteForever(n)}>
+                  <button className="tb warn" onClick={() => deleteForever(n)}>
+                    <X size={15} aria-hidden />
                     Delete forever
                   </button>
                 </div>
@@ -157,17 +157,19 @@ export function SettingsView() {
 
   return (
     <div className="sheet">
-      <div className="view" style={{ maxWidth: 900 }}>
-        <h1>Settings</h1>
+      <div className="view">
+        <div className="view-head">
+          <h1>Settings</h1>
+        </div>
         <div className="settings">
           <div className="settings-body">
-            <h2 style={{ marginTop: 0 }}>Theme</h2>
+            <h2>Theme</h2>
             <div className="theme-grid" role="radiogroup" aria-label="Theme">
               {THEMES.map((t) => (
                 <button key={t.id} className="pick" role="radio" aria-checked={t.id === prefs.theme} onClick={() => void setTheme(t.id)}>
                   <ThemeThumb theme={t} />
                   <span className="cap">
-                    <span style={{ display: 'flex', flexDirection: 'column' }}>
+                    <span className="cap-text">
                       <span className="cap-name">{t.name}</span>
                       <span className="cap-note">{t.note}</span>
                     </span>
@@ -196,7 +198,7 @@ export function SettingsView() {
                       <span className="thumb">
                         <img src={backdropThumb(b.id)} alt="" style={{ objectPosition: b.position }} />
                       </span>
-                      {b.title}
+                      <span className="cap-note">{b.title}</span>
                     </button>
                   ))}
                   {customUrl ? (
@@ -209,7 +211,7 @@ export function SettingsView() {
                       <span className="thumb">
                         <img src={customUrl} alt="" />
                       </span>
-                      Your photo
+                      <span className="cap-note">Your photo</span>
                     </button>
                   ) : null}
                   <button className="pick" onClick={() => fileRef.current?.click()}>
@@ -218,7 +220,7 @@ export function SettingsView() {
                         <Upload size={20} aria-hidden />
                       </span>
                     </span>
-                    {customUrl ? 'Replace your photo' : 'Your own photo'}
+                    <span className="cap-note">{customUrl ? 'Replace your photo' : 'Your own photo'}</span>
                   </button>
                 </div>
                 <input
@@ -238,8 +240,7 @@ export function SettingsView() {
                     <>
                       {' '}
                       <button
-                        className="tb sm"
-                        style={{ display: 'inline-flex', width: 'auto', padding: '0 6px', fontSize: 12 }}
+                        className="text-btn"
                         onClick={async () => {
                           await db.files.delete('custom-backdrop')
                           if (active?.id === 'custom') await setBackdrop(theme.id, theme.backdrops[0].id, prefs.backdrop)
@@ -261,13 +262,13 @@ export function SettingsView() {
                   <span className="ag" style={{ fontFamily: f.family }}>
                     Ag
                   </span>
-                  <span style={{ fontSize: 13 }}>{f.label}</span>
+                  <span className="font-name">{f.label}</span>
                 </button>
               ))}
             </div>
 
             <h2>Storage</h2>
-            <p className="muted" style={{ margin: 0 }}>
+            <p className="muted">
               Everything is saved in this browser on this Mac. {pageCount ?? 0} pages so far.
             </p>
           </div>

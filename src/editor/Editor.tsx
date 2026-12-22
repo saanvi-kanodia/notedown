@@ -66,7 +66,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title 
         TextAlign.configure({ types: ['heading', 'paragraph'] }),
         Image.configure({ allowBase64: true }),
         TableKit.configure({ table: { resizable: true } }),
-        Details.configure({ persist: true, HTMLAttributes: { class: 'details' } }),
+        Details.configure({ persist: true, openWithoutDelay: true, HTMLAttributes: { class: 'details' } }),
         DetailsSummary,
         DetailsContent,
         CodeBlockLowlight.configure({ lowlight }),

@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { Check } from 'lucide-react'
 import { useUI } from '../store'
 
 export interface MenuItem {
   label: string
   icon?: ReactNode
   warn?: boolean
+  /** Set on items of a pick-one menu: true marks the current choice. */
+  checked?: boolean
   run: () => void
 }
 
@@ -53,7 +56,8 @@ export function Menu({ anchor, items, onClose }: { anchor: HTMLElement; items: (
         ) : (
           <button
             key={i}
-            role="menuitem"
+            role={it.checked === undefined ? 'menuitem' : 'menuitemradio'}
+            aria-checked={it.checked}
             className={it.warn ? 'warn' : undefined}
             onClick={() => {
               onClose()
@@ -62,6 +66,7 @@ export function Menu({ anchor, items, onClose }: { anchor: HTMLElement; items: (
           >
             {it.icon}
             {it.label}
+            {it.checked && <Check size={15} aria-hidden className="menu-check" />}
           </button>
         ),
       )}

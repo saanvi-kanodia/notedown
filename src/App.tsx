@@ -1,20 +1,21 @@
 import { FileText, Palette as PaletteIcon, Plus, Search, Settings } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { newPage } from './actions'
-import { ConfirmHost, ToastHost } from './components/Popups'
+import { ConfirmHost, Menu, ToastHost } from './components/Popups'
 import { Palette } from './components/Palette'
 import { PageView } from './components/PageView'
 import { Sidebar } from './components/Sidebar'
 import { HomeView, SettingsView, TrashView } from './components/Views'
-import { currentBackdrop, useApplyPrefs, useCustomBackdropUrl, usePrefs, useTree } from './data'
+import { currentBackdrop, setTheme, useApplyPrefs, useCustomBackdropUrl, usePrefs, useTree } from './data'
 import { go, useRoute, useUI } from './store'
-import { backdropUrl } from './themes'
+import { backdropThumb, backdropUrl, THEMES } from './themes'
 
 export default function App() {
   const tree = useTree()
   const prefs = usePrefs()
   const route = useRoute()
   const setPalette = useUI((s) => s.setPalette)
+  const [themeMenu, setThemeMenu] = useState<HTMLElement | null>(null)
   useApplyPrefs(prefs)
 
   useEffect(() => {
@@ -54,10 +55,39 @@ export default function App() {
           <kbd>⌘K</kbd>
         </button>
         <div className="bar-actions">
-          <button className="tb" aria-label="Themes" title="Themes" aria-pressed={route.name === 'settings'} onClick={() => go('/settings')}>
+          <button
+            className="tb"
+            aria-label="Theme"
+            title="Theme"
+            aria-haspopup="menu"
+            aria-expanded={!!themeMenu}
+            onClick={(e) => setThemeMenu(themeMenu ? null : e.currentTarget)}
+          >
             <PaletteIcon size={17} aria-hidden />
           </button>
-          <button className="tb" aria-label="Settings" title="Settings" onClick={() => go('/settings')}>
+          {themeMenu && (
+            <Menu
+              anchor={themeMenu}
+              onClose={() => setThemeMenu(null)}
+              items={[
+                ...THEMES.map((t) => ({
+                  label: t.name,
+                  checked: t.id === prefs.theme,
+                  icon: (
+                    <span
+                      className="theme-dot"
+                      aria-hidden
+                      style={t.backdrops[0] ? { backgroundImage: `url(${backdropThumb(t.backdrops[0].id)})` } : undefined}
+                    />
+                  ),
+                  run: () => void setTheme(t.id),
+                })),
+                'sep' as const,
+                { label: 'More in Settings', icon: <Settings size={15} aria-hidden />, run: () => go('/settings') },
+              ]}
+            />
+          )}
+          <button className="tb" aria-label="Settings" title="Settings" aria-pressed={route.name === 'settings'} onClick={() => go('/settings')}>
             <Settings size={17} aria-hidden />
           </button>
           <button className="ink" title="New page  ⌥⌘N" onClick={() => void newPage(route.name === 'page' ? route.id : undefined)}>

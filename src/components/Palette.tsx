@@ -195,13 +195,13 @@ function PaletteDialog({ tree }: { tree: Tree }) {
         </div>
         <div className="palette-foot">
           <span>
-            <span className="mono">↑↓</span> to move
+            <kbd>↑↓</kbd> to move
           </span>
           <span>
-            <span className="mono">↵</span> to open
+            <kbd>↵</kbd> to open
           </span>
           <span>
-            <span className="mono">esc</span> to close
+            <kbd>esc</kbd> to close
           </span>
         </div>
       </div>

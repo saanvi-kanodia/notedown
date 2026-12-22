@@ -39,7 +39,7 @@ export function slashItems(pageId: string): SlashItem[] {
     { title: 'To-do list', keywords: 'todo task check checkbox', icon: <ListChecks size={16} />, hint: '[]', run: (e, r) => del(e, r).toggleTaskList().run() },
     { title: 'Bulleted list', keywords: 'bullet ul unordered', icon: <List size={16} />, hint: '-', run: (e, r) => del(e, r).toggleBulletList().run() },
     { title: 'Numbered list', keywords: 'numbered ol ordered', icon: <ListOrdered size={16} />, hint: '1.', run: (e, r) => del(e, r).toggleOrderedList().run() },
-    { title: 'Toggle list', keywords: 'toggle details collapse fold', icon: <ChevronRight size={16} />, run: (e, r) => del(e, r).setDetails().run() },
+    { title: 'Toggle list', keywords: 'toggle details collapse fold', icon: <ChevronRight size={16} />, run: (e, r) => del(e, r).setDetails().updateAttributes('details', { open: true }).run() },
     { title: 'Callout', keywords: 'callout note info box', icon: <Info size={16} />, run: (e, r) => del(e, r).toggleCallout().run() },
     { title: 'Quote', keywords: 'quote blockquote', icon: <Quote size={16} />, hint: '>', run: (e, r) => del(e, r).toggleBlockquote().run() },
     { title: 'Code', keywords: 'code block snippet', icon: <Code2 size={16} />, hint: '```', run: (e, r) => del(e, r).toggleCodeBlock().run() },

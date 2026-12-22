@@ -9,7 +9,11 @@ import { PageEditor, type SaveState } from '../editor/Editor'
 import { Menu } from './Popups'
 
 const time = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
-const timeSec = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+/** Today: just the time. Earlier: the date and the time. */
+const when = (t: number) =>
+  new Date(t).toDateString() === new Date().toDateString()
+    ? time(t)
+    : new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 
 export function PageView({ id, tree }: { id: string; tree: Tree }) {
   const node = tree.byId.get(id)
@@ -65,7 +69,7 @@ function LoadedPage({ node, tree, content }: { node: TreeNode; tree: Tree; conte
           </span>
         </nav>
         <span className="edited">
-          Edited at <span className="mono">{time(save.at ?? node.updatedAt)}</span>
+          Edited {when(save.at ?? node.updatedAt)}
         </span>
         <button className="tb" aria-label="More" aria-haspopup="menu" onClick={(e) => setMenuAt(menuAt ? null : e.currentTarget)}>
           <MoreHorizontal size={16} aria-hidden />
@@ -104,7 +108,7 @@ function LoadedPage({ node, tree, content }: { node: TreeNode; tree: Tree; conte
           ) : (
             <>
               <Check size={14} aria-hidden />
-              Saved{save.at && <span className="mono">{timeSec(save.at)}</span>}
+              Saved
             </>
           )}
         </span>

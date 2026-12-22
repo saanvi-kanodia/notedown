@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, FileText, House, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronRight, FileText, House, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { moveToTrash, newChild, newNotebook } from '../actions'
 import { renameNode, type TreeNode } from '../db'
@@ -104,14 +104,16 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
               toggle(node.id)
             }}
           >
-            {expanded ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
+            <ChevronRight size={13} aria-hidden className={expanded ? 'open' : undefined} />
           </button>
         ) : (
-          <span style={{ width: 16, flex: 'none' }} />
+          <span className="twisty-gap" />
         )}
-        {node.kind === 'notebook' && <span className="swatch-nb" style={{ background: node.color }} />}
-        {node.kind === 'section' && <span className="swatch-sec" style={{ background: node.color }} />}
-        {node.kind === 'page' && <FileText size={15} aria-hidden style={{ flex: 'none' }} />}
+        <span className="ico" aria-hidden>
+          {node.kind === 'notebook' && <span className="swatch-nb" style={{ background: node.color }} />}
+          {node.kind === 'section' && <span className="swatch-sec" style={{ color: node.color }} />}
+          {node.kind === 'page' && <FileText size={15} />}
+        </span>
         {renaming ? (
           <RenameInput node={node} onDone={() => setRenaming(null)} />
         ) : (
