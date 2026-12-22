@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie'
 import type { JSONContent } from '@tiptap/react'
 
 export type Kind = 'notebook' | 'section' | 'page'
+export type Paper = 'plain' | 'lined' | 'grid' | 'dotted'
 
 /** A notebook, a section or a page. Pages can nest under pages. */
 export interface TreeNode {
@@ -10,6 +11,8 @@ export interface TreeNode {
   parentId: string | null
   title: string
   color?: string
+  /** Pages only: the paper behind the text. Plain when unset. */
+  paper?: Paper
   order: number
   createdAt: number
   updatedAt: number

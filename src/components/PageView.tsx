@@ -1,12 +1,19 @@
 import type { Editor, JSONContent } from '@tiptap/react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, FilePlus2, MoreHorizontal, Trash2 } from 'lucide-react'
+import { AlignJustify, Check, FilePlus2, Grid3x3, Grip, MoreHorizontal, Square, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { moveToTrash, newChild } from '../actions'
-import { db, pathOf, renameNode, type TreeNode } from '../db'
+import { db, pathOf, renameNode, type Paper, type TreeNode } from '../db'
 import type { Tree } from '../data'
 import { PageEditor, type SaveState } from '../editor/Editor'
 import { Menu } from './Popups'
+
+const PAPERS: { id: Paper; label: string; icon: React.ReactNode }[] = [
+  { id: 'plain', label: 'Plain', icon: <Square size={15} aria-hidden /> },
+  { id: 'lined', label: 'Lined', icon: <AlignJustify size={15} aria-hidden /> },
+  { id: 'grid', label: 'Grid', icon: <Grid3x3 size={15} aria-hidden /> },
+  { id: 'dotted', label: 'Dotted', icon: <Grip size={15} aria-hidden /> },
+]
 
 const time = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
 /** Today: just the time. Earlier: the date and the time. */
@@ -42,6 +49,8 @@ export function PageView({ id, tree }: { id: string; tree: Tree }) {
 function LoadedPage({ node, tree, content }: { node: TreeNode; tree: Tree; content: JSONContent | null }) {
   const [save, setSave] = useState<SaveState>({ status: 'saved', at: null, words: 0 })
   const [menuAt, setMenuAt] = useState<HTMLElement | null>(null)
+  const [paperAt, setPaperAt] = useState<HTMLElement | null>(null)
+  const paper = node.paper ?? 'plain'
   const editorRef = useRef<Editor | null>(null)
   const path = pathOf(node, tree.byId)
 
@@ -55,7 +64,7 @@ function LoadedPage({ node, tree, content }: { node: TreeNode; tree: Tree; conte
 
   const minutes = Math.max(1, Math.round(save.words / 220))
   return (
-    <article className="sheet" aria-label={node.title || 'Untitled'}>
+    <article className="sheet" data-paper={paper === 'plain' ? undefined : paper} aria-label={node.title || 'Untitled'}>
       <PageEditor
         header={
         <div className="page-top">
@@ -73,6 +82,28 @@ function LoadedPage({ node, tree, content }: { node: TreeNode; tree: Tree; conte
           <span className="edited">
             Edited {when(save.at ?? node.updatedAt)}
           </span>
+          <button
+            className="tb"
+            aria-label="Paper"
+            title="Paper"
+            aria-haspopup="menu"
+            aria-expanded={!!paperAt}
+            onClick={(e) => setPaperAt(paperAt ? null : e.currentTarget)}
+          >
+            {PAPERS.find((p) => p.id === paper)!.icon}
+          </button>
+          {paperAt && (
+            <Menu
+              anchor={paperAt}
+              onClose={() => setPaperAt(null)}
+              items={PAPERS.map((p) => ({
+                label: p.label,
+                icon: p.icon,
+                checked: p.id === paper,
+                run: () => void db.nodes.update(node.id, { paper: p.id }),
+              }))}
+            />
+          )}
           <button className="tb" aria-label="More" aria-haspopup="menu" onClick={(e) => setMenuAt(menuAt ? null : e.currentTarget)}>
             <MoreHorizontal size={16} aria-hidden />
           </button>

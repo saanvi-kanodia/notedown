@@ -84,6 +84,9 @@
   --note-pink: #f6d6e8;
   --note-grey: #eeeeee;
   --note-mix: 100%;
+  /* Paper: dots a step darker than ruled lines, both quiet. */
+  --paper-dot: #cfcfcf;
+  --paper-line: #e8e8e8;
   --note-lift: 0 1px 2px rgb(0 0 0 / 0.08), 0 2px 8px rgb(0 0 0 / 0.06);
   color-scheme: light;
 }
@@ -140,6 +143,8 @@
   --note-pink: #4f2a42;
   --note-grey: #36373b;
   --note-mix: 88%;
+  --paper-dot: rgb(255 255 255 / 0.2);
+  --paper-line: rgb(255 255 255 / 0.11);
   --note-lift: 0 2px 10px rgb(0 0 0 / 0.5);
   color-scheme: dark;
 }
@@ -181,6 +186,8 @@
   --pop-shadow: 0 14px 36px rgb(0 0 0 / 0.16);
   --overlay: rgb(0 0 0 / 0.25);
   --note-mix: 80%;
+  --paper-dot: color-mix(in srgb, var(--ink) 24%, transparent);
+  --paper-line: color-mix(in srgb, var(--ink) 11%, transparent);
   --note-lift: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 4px 16px rgb(14 22 32 / 0.1);
 }
 
@@ -375,6 +382,14 @@ svg.lucide { flex: none; }
 }
 /* White has no panel: the sheet fills the window and its parts keep to one centred column. */
 :root[data-theme='white'] .sheet, :root:not([data-theme]) .sheet { border: 0; }
+/* Paper behind a page: it scrolls with the text, and the sticky header covers it. */
+.sheet[data-paper] { background-attachment: local; }
+.sheet[data-paper='dotted'] { background-image: radial-gradient(circle, var(--paper-dot) 1.2px, transparent 1.5px); background-size: 22px 22px; background-position: 11px 11px; }
+.sheet[data-paper='grid'] {
+  background-image: linear-gradient(var(--paper-line) 1px, transparent 1px), linear-gradient(90deg, var(--paper-line) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.sheet[data-paper='lined'] { background-image: linear-gradient(transparent 25px, var(--paper-line) 25px); background-size: 100% 26px; }
 .sheet > * { box-sizing: border-box; width: 100%; max-width: var(--col); margin-inline: auto; }
 .sheet > .page-foot { max-width: none; }
 :root[data-theme='white'] .sheet > .page-foot, :root:not([data-theme]) .sheet > .page-foot { max-width: var(--col); }
