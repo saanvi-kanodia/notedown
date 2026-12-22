@@ -751,6 +751,20 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
   background: var(--card-bg); color: var(--ink); text-decoration: none; text-align: left; font: inherit;
 }
 .card:hover { border-color: var(--line-strong); background: var(--card-hover); }
+/* Rearranging: a bar shows where a dragged card or sidebar row will land. */
+.cards .card { position: relative; }
+.card.dragging { opacity: 0.45; }
+.card:is(.drop-before, .drop-after)::after { content: ''; position: absolute; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--focus); pointer-events: none; }
+.card.drop-before::after { left: -8px; }
+.card.drop-after::after { right: -8px; }
+.h2-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 32px 0 12px; }
+.h2-row h2 { margin: 0; }
+.h2-row:first-child { margin-top: 0; }
+.h2-row .text-btn { font-size: 13px; color: var(--muted); }
+.row:is(.drop-before, .drop-after)::after { content: ''; position: absolute; left: calc(6px + var(--depth, 0) * 18px); right: 4px; height: 2px; border-radius: 1px; background: var(--side-strong); pointer-events: none; }
+.row.drop-before::after { top: -2px; }
+.row.drop-after::after { bottom: -2px; }
+.row.drop-inside { background: var(--side-selected); box-shadow: inset 0 0 0 1px var(--side-strong); }
 .card-meta { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 12px; }
 .card-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-title { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

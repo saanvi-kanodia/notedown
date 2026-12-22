@@ -121,6 +121,28 @@ export async function createNode(kind: Kind, parentId: string | null, title = de
   return node
 }
 
+/** Where an item may go: pages into sections or pages, sections into notebooks, notebooks at the top. */
+export function canHold(parent: TreeNode | null, kind: Kind) {
+  if (kind === 'notebook') return parent === null
+  if (kind === 'section') return parent?.kind === 'notebook'
+  return parent?.kind === 'section' || parent?.kind === 'page'
+}
+
+/**
+ * Puts an item under a parent, before the sibling given (or at the end), and numbers the siblings again.
+ * Leaves updatedAt alone: moving a page is not editing it.
+ */
+export async function moveNode(id: string, parentId: string | null, beforeId: string | null) {
+  await db.transaction('rw', db.nodes, async () => {
+    const node = await db.nodes.get(id)
+    if (!node) return
+    const siblings = (await db.nodes.filter((n) => n.parentId === parentId && n.id !== id && !n.trashedAt).toArray()).sort((a, b) => a.order - b.order)
+    const at = beforeId ? siblings.findIndex((n) => n.id === beforeId) : -1
+    siblings.splice(at < 0 ? siblings.length : at, 0, { ...node, parentId })
+    await Promise.all(siblings.map((n, i) => db.nodes.update(n.id, n.id === id ? { parentId, order: i + 1 } : { order: i + 1 })))
+  })
+}
+
 export function childKindOf(kind: Kind) {
   return childKind[kind]
 }

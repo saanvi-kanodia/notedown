@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, FileText, Folder, Notebook, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { deleteForever, newPage } from '../actions'
 import { db, emptyTrash, pathOf, restoreNode, type TreeNode } from '../db'
 import { currentBackdrop, setBackdrop, setTheme, useCustomBackdropUrl, usePrefs, type Tree } from '../data'
@@ -25,10 +25,20 @@ export function edited(t: number) {
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 export function HomeView({ tree }: { tree: Tree }) {
-  const recent = tree.all
-    .filter((n) => n.kind === 'page' && tree.visible(n))
-    .sort((a, b) => b.updatedAt - a.updatedAt)
-    .slice(0, 9)
+  // Pages show newest first, unless you have arranged them: then yours come first, in your order.
+  const order = useLiveQuery(() => db.settings.get('homeOrder').then((r) => (r?.value as string[] | undefined) ?? null), [])
+  const pages = tree.all.filter((n) => n.kind === 'page' && tree.visible(n)).sort((a, b) => b.updatedAt - a.updatedAt)
+  const placed = (order ?? []).map((id) => pages.find((p) => p.id === id)).filter((p): p is TreeNode => !!p)
+  const recent = [...placed, ...pages.filter((p) => !placed.includes(p))].slice(0, 9)
+  const [drag, setDrag] = useState<string | null>(null)
+  const [dropAt, setDropAt] = useState<{ id: string; side: 'before' | 'after' } | null>(null)
+  const arrange = (id: string, target: string, side: 'before' | 'after') => {
+    if (id === target) return
+    const ids = recent.map((n) => n.id).filter((x) => x !== id)
+    const i = ids.indexOf(target)
+    ids.splice(side === 'before' ? i : i + 1, 0, id)
+    void setSetting('homeOrder', ids)
+  }
   const ids = recent.map((n) => n.id).join(',')
   const texts = useLiveQuery(
     async () => {
@@ -61,7 +71,14 @@ export function HomeView({ tree }: { tree: Tree }) {
             New page
           </button>
         </div>
-        <h2>Recent pages</h2>
+        <div className="h2-row">
+          <h2>{order ? 'Pages' : 'Recent pages'}</h2>
+          {order && (
+            <button className="text-btn" onClick={() => void db.settings.delete('homeOrder')}>
+              Sort by recent
+            </button>
+          )}
+        </div>
         {recent.length === 0 ? (
           <p className="empty">No pages yet. Make one with New page.</p>
         ) : (
@@ -70,7 +87,44 @@ export function HomeView({ tree }: { tree: Tree }) {
               const path = pathOf(n, tree.byId)
               const nb = path[0]
               return (
-                <a key={n.id} className="card" href={`#/page/${n.id}`}>
+                <a
+                  key={n.id}
+                  className={`card${drag === n.id ? ' dragging' : ''}${dropAt?.id === n.id ? ` drop-${dropAt.side}` : ''}`}
+                  href={`#/page/${n.id}`}
+                  title="Drag to rearrange; ⌥← ⌥→ with the keyboard"
+                  onDragStart={(e) => {
+                    setDrag(n.id)
+                    e.dataTransfer.effectAllowed = 'move'
+                  }}
+                  onDragEnd={() => {
+                    setDrag(null)
+                    setDropAt(null)
+                  }}
+                  onDragOver={(e) => {
+                    if (!drag || drag === n.id) return
+                    e.preventDefault()
+                    const r = e.currentTarget.getBoundingClientRect()
+                    const side = e.clientX < r.left + r.width / 2 ? 'before' : 'after'
+                    if (dropAt?.id !== n.id || dropAt.side !== side) setDropAt({ id: n.id, side })
+                  }}
+                  onDragLeave={() => setDropAt(null)}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    if (drag && dropAt) arrange(drag, dropAt.id, dropAt.side)
+                    setDrag(null)
+                    setDropAt(null)
+                  }}
+                  onKeyDown={(e) => {
+                    if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
+                    e.preventDefault()
+                    const i = recent.indexOf(n)
+                    const j = e.key === 'ArrowLeft' ? i - 1 : i + 1
+                    if (j < 0 || j >= recent.length) return
+                    arrange(n.id, recent[j].id, e.key === 'ArrowLeft' ? 'before' : 'after')
+                    const el = e.currentTarget
+                    requestAnimationFrame(() => el.focus())
+                  }}
+                >
                   <span className="card-meta">
                     {nb && <span className="swatch-nb" style={{ background: nb.color }} />}
                     <span className="card-path">{path.map((p) => p.title || 'Untitled').join(' / ')}</span>

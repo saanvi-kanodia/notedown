@@ -1,7 +1,7 @@
 import { ChevronRight, FileText, House, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Settings, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { moveToTrash, newChild, newNotebook } from '../actions'
-import { renameNode, type TreeNode } from '../db'
+import { canHold, moveNode, renameNode, type TreeNode } from '../db'
 import type { Tree } from '../data'
 import { go, useRoute, useUI } from '../store'
 import { Menu } from './Popups'
@@ -55,7 +55,36 @@ export function Sidebar({ tree }: { tree: Tree | undefined }) {
   )
 }
 
+/** The row being dragged in the sidebar. */
+let dragging: TreeNode | null = null
+type Drop = 'before' | 'after' | 'inside'
+
+/** Where a dragged item would land on this row, if it may land there at all. */
+function dropZone(node: TreeNode, tree: Tree, y: number): Drop | null {
+  const d = dragging
+  if (!d || d.id === node.id) return null
+  for (let cur: TreeNode | undefined = node; cur; cur = cur.parentId ? tree.byId.get(cur.parentId) : undefined) if (cur.id === d.id) return null
+  const parent = node.parentId ? (tree.byId.get(node.parentId) ?? null) : null
+  const beside = canHold(parent, d.kind)
+  const inside = canHold(node, d.kind)
+  if (beside && inside) return y < 0.28 ? 'before' : y > 0.72 ? 'after' : 'inside'
+  if (inside) return 'inside'
+  if (beside) return y < 0.5 ? 'before' : 'after'
+  return null
+}
+
+function placeBy(node: TreeNode, tree: Tree, drop: Drop, id: string) {
+  if (drop === 'inside') {
+    useUI.getState().toggle(node.id, true)
+    return moveNode(id, node.id, null)
+  }
+  const sibs = tree.kids(node.parentId).filter((k) => k.id !== id)
+  const i = sibs.findIndex((k) => k.id === node.id)
+  return moveNode(id, node.parentId, drop === 'before' ? node.id : (sibs[i + 1]?.id ?? null))
+}
+
 function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; depth: number; currentId?: string }) {
+  const [drop, setDrop] = useState<Drop | null>(null)
   const expanded = useUI((s) => !!s.expanded[node.id])
   const toggle = useUI((s) => s.toggle)
   const renaming = useUI((s) => s.renaming === node.id)
@@ -96,8 +125,35 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
     <li role="treeitem" aria-expanded={hasKids || node.kind !== 'page' ? expanded : undefined} aria-selected={isCurrent}>
       <div
         ref={rowRef}
-        className="row"
+        className={`row${drop ? ` drop-${drop}` : ''}`}
         style={{ '--depth': depth } as React.CSSProperties}
+        draggable={!renaming}
+        onDragStart={(e) => {
+          dragging = node
+          e.dataTransfer.effectAllowed = 'move'
+          e.dataTransfer.setData('text/plain', node.title || 'Untitled')
+        }}
+        onDragEnd={() => {
+          dragging = null
+          setDrop(null)
+        }}
+        onDragOver={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          const z = dropZone(node, tree, (e.clientY - r.top) / r.height)
+          if (!z) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'move'
+          if (z !== drop) setDrop(z)
+        }}
+        onDragLeave={() => setDrop(null)}
+        onDrop={(e) => {
+          e.preventDefault()
+          const d = dragging
+          const z = drop
+          setDrop(null)
+          dragging = null
+          if (d && z) void placeBy(node, tree, z, d.id)
+        }}
         aria-current={isCurrent ? 'page' : undefined}
         tabIndex={0}
         onClick={open}
@@ -108,7 +164,13 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
           else if (e.key === 'ArrowRight') toggle(node.id, true)
           else if (e.key === 'ArrowLeft') toggle(node.id, false)
           else if (e.key === 'F2') setRenaming(node.id)
-          else return
+          else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+            // ⌥↑ and ⌥↓ move the row among its neighbours.
+            const sibs = tree.kids(node.parentId)
+            const i = sibs.findIndex((k) => k.id === node.id)
+            const j = e.key === 'ArrowUp' ? i - 1 : i + 1
+            if (j >= 0 && j < sibs.length) void placeBy(sibs[j], tree, e.key === 'ArrowUp' ? 'before' : 'after', node.id)
+          } else return
           e.preventDefault()
         }}
       >
