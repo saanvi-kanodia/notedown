@@ -146,7 +146,7 @@
   --sheet-line: rgb(255 255 255 / 0.12);
   --sheet-radius: 14px;
   --sheet-blur: blur(18px);
-  --head-bg: rgb(10 11 14 / 0.9);
+  --head-bg: rgb(12 13 16);
   --toolbar-bg: rgb(22 24 29 / 0.92);
   --toolbar-line: rgb(255 255 255 / 0.1);
   --pop-bg: #111317;
@@ -197,7 +197,7 @@
 :root[data-theme='ocean'] {
   --sheet-radius: 14px;
   --sheet-blur: blur(28px) saturate(1.4) brightness(1.2);
-  --head-bg: rgb(240 243 246 / 0.93);
+  --head-bg: rgb(240 243 246 / 0.98);
   --sheet-line: rgb(255 255 255 / 0.5);
   --sheet-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 8px 32px rgb(14 22 32 / 0.1);
   --card-bg: rgb(255 255 255 / 0.42);
@@ -299,6 +299,8 @@
 
 /* ---------- Base ---------- */
 html, body { overflow-x: clip; }
+/* No rubber-band bounce: at the end of a scroll the panel and its pinned header stay put. */
+html, body, .sheet, .side, .main { overscroll-behavior: none; }
 html, body, #root { height: 100%; }
 body {
   margin: 0;
@@ -529,7 +531,8 @@ svg.lucide { flex: none; }
 /* Breadcrumb row and toolbar: one block pinned to the top of the sheet, frosted so text scrolls away beneath it. */
 .sheet > .sticky-head {
   position: sticky; top: 0; z-index: 5; flex: none; max-width: none; display: flex; flex-direction: column; align-items: center; padding-bottom: 8px;
-  background: var(--head-bg); backdrop-filter: blur(24px) saturate(1.3);
+  /* Nearly solid and not blurred: a live blur over scrolling text makes every frame expensive. */
+  background: var(--head-bg);
   border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
 }
 :root[data-theme='white'] .sheet > .sticky-head, :root:not([data-theme]) .sheet > .sticky-head { background: #ffffff; backdrop-filter: none; }
@@ -538,7 +541,7 @@ svg.lucide { flex: none; }
 .sticky-head > .toolbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 2px; box-sizing: border-box;
   width: calc(100% - 40px); max-width: 860px; padding: 3px;
-  border: 1px solid var(--toolbar-line); border-radius: 10px; background: var(--toolbar-bg); backdrop-filter: blur(20px) saturate(1.4);
+  border: 1px solid var(--toolbar-line); border-radius: 10px; background: var(--toolbar-bg);
 }
 .toolbar .sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line-strong); }
 .toolbar .block-select { min-width: 124px; justify-content: space-between; padding: 0 8px 0 10px; }
@@ -561,7 +564,7 @@ svg.lucide { flex: none; }
 .sheet > .page-foot {
   position: sticky; bottom: 0; z-index: 4; margin-top: auto; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 20px;
   min-height: 36px; padding: 0 48px 0 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums;
-  background: var(--head-bg); backdrop-filter: blur(24px);
+  background: var(--head-bg);
 }
 .page-foot .saved { display: flex; align-items: center; gap: 6px; }
 
