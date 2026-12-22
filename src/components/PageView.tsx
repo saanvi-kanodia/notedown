@@ -83,14 +83,14 @@ function LoadedPage({ node, tree, content }: { node: TreeNode; tree: Tree; conte
             Edited {when(save.at ?? node.updatedAt)}
           </span>
           <button
-            className="tb"
-            aria-label="Paper"
-            title="Paper"
+            className="tb paper-btn"
+            title="Change the paper behind this page"
             aria-haspopup="menu"
             aria-expanded={!!paperAt}
             onClick={(e) => setPaperAt(paperAt ? null : e.currentTarget)}
           >
             {PAPERS.find((p) => p.id === paper)!.icon}
+            {PAPERS.find((p) => p.id === paper)!.label} paper
           </button>
           {paperAt && (
             <Menu
