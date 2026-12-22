@@ -66,18 +66,20 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
   const isCurrent = node.id === currentId
   const rowRef = useRef<HTMLDivElement>(null)
 
-  // Open the branches that lead to the page you are on.
+  // Open the branches that lead to a page when you go to it. Only on arrival, so you can still fold them away.
+  const opened = useRef<string | undefined>(undefined)
   useEffect(() => {
-    if (!currentId || expanded) return
+    if (!currentId || opened.current === currentId) return
+    opened.current = currentId
     let cur = tree.byId.get(currentId)
     while (cur?.parentId) {
       if (cur.parentId === node.id) {
-        toggle(node.id, true)
+        if (!useUI.getState().expanded[node.id]) toggle(node.id, true)
         break
       }
       cur = tree.byId.get(cur.parentId)
     }
-  }, [currentId, expanded, node.id, toggle, tree.byId])
+  }, [currentId, node.id, toggle, tree.byId])
 
   useEffect(() => {
     if (isCurrent) rowRef.current?.scrollIntoView({ block: 'nearest' })
@@ -173,6 +175,16 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
             { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, currentId) },
           ]}
         />
+      )}
+      {expanded && !hasKids && node.kind !== 'page' && (
+        <div className="row row-empty" style={{ '--depth': depth + 1 } as React.CSSProperties}>
+          <span className="twisty-gap" />
+          <span className="label untitled">{node.kind === 'notebook' ? 'No sections' : 'No pages'}</span>
+          <button className="tb sm row-empty-add" onClick={() => void newChild(node)}>
+            <Plus size={13} aria-hidden />
+            {node.kind === 'notebook' ? 'Section' : 'Page'}
+          </button>
+        </div>
       )}
       {expanded && hasKids && (
         <ul role="group" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2, marginTop: 2 }}>

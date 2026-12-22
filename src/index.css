@@ -435,6 +435,11 @@ svg.lucide { flex: none; }
 :root[data-theme='white'] .sheet > .page-foot, :root:not([data-theme]) .sheet > .page-foot { max-width: var(--col); }
 
 /* ---------- Sidebar tree ---------- */
+.row.row-empty { cursor: default; margin-top: 2px; }
+.row.row-empty:hover { background: none; }
+.row-empty .label { font-size: 13px; }
+.side .tb.row-empty-add { width: auto; padding: 0 8px 0 6px; gap: 4px; font-size: 12px; color: var(--side-muted); }
+.side .tb.row-empty-add:hover { color: var(--side-strong); }
 .nav-label { display: flex; align-items: center; justify-content: space-between; min-height: 24px; margin: 14px 0 2px; padding: 0 4px 0 8px; color: var(--side-muted); font-size: 12px; font-weight: 500; }
 .nav-label:first-child { margin-top: 2px; }
 .row {
