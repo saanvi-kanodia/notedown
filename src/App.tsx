@@ -133,11 +133,8 @@ function Backdrop() {
   const src = b.id === 'custom' ? custom : backdropUrl(b.id)
   if (!src) return null
   return (
-    <>
-      <div className="backdrop" aria-hidden>
-        <img src={src} alt="" style={{ objectPosition: 'position' in b ? b.position : undefined }} />
-      </div>
-      {b.credit && <p className="credit">{b.credit}</p>}
-    </>
+    <div className="backdrop" aria-hidden>
+      <img src={src} alt="" style={{ objectPosition: 'position' in b ? b.position : undefined }} />
+    </div>
   )
 }
