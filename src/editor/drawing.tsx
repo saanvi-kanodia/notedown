@@ -1,7 +1,7 @@
 import { Node } from '@tiptap/core'
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react'
 import { getStroke } from 'perfect-freehand'
-import { Eraser, Highlighter, PenLine, Redo2, Trash2, Undo2, X } from 'lucide-react'
+import { Eraser, Highlighter, MousePointer2, PenLine, Redo2, Trash2, Undo2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import { useUI } from '../store'
@@ -14,7 +14,7 @@ declare module '@tiptap/core' {
 
 /* ---------- Data ---------- */
 
-export type Tool = 'pen' | 'marker' | 'eraser'
+export type Tool = 'pen' | 'marker' | 'eraser' | 'select'
 export const INKS = ['ink', 'red', 'orange', 'green', 'blue', 'purple'] as const
 export type Ink = (typeof INKS)[number]
 
@@ -89,13 +89,14 @@ function pathOf(points: number[][]) {
   return d + 'Z'
 }
 
-export function StrokePath({ s, live }: { s: Stroke; live?: boolean }) {
+export function StrokePath({ s, live, i }: { s: Stroke; live?: boolean; i?: number }) {
   return (
     <path
       d={pathOf(outline(s, !live))}
       fill={inkVar(s.color)}
       fillOpacity={s.tool === 'marker' ? 0.38 : 1}
-      className={s.tool === 'marker' ? 'marker' : undefined}
+      className={s.tool === 'marker' ? 'marker' : 'pen'}
+      data-i={i}
     />
   )
 }
@@ -240,7 +241,7 @@ function DrawingView({ node, updateAttributes, deleteNode, selected }: ReactNode
       eraseAt(x, y)
       return
     }
-    const tool = pen.tool as 'pen' | 'marker'
+    const tool = pen.tool === 'marker' ? 'marker' : 'pen'
     const p = e.pointerType === 'pen' ? e.pressure : 0.5
     setLive({ tool, color: pen.color, size: SIZES[tool][pen.size], pts: [x, y, p] })
   }
@@ -401,6 +402,7 @@ export function DrawTools({
   onClear,
   clearDisabled,
   clearLabel = 'Clear drawing',
+  withSelect = false,
   children,
 }: {
   className: string
@@ -411,11 +413,23 @@ export function DrawTools({
   onClear: () => void
   clearDisabled: boolean
   clearLabel?: string
+  withSelect?: boolean
   children?: ReactNode
 }) {
   const pen = usePen()
   return (
     <div className={className} role="toolbar" aria-label="Drawing tools">
+      {withSelect && (
+        <button
+          className="tb"
+          aria-label="Select"
+          title="Select: click or drag around ink to move, resize or delete it"
+          aria-pressed={pen.tool === 'select'}
+          onClick={() => pen.set({ tool: 'select' })}
+        >
+          <MousePointer2 size={16} aria-hidden />
+        </button>
+      )}
       <button className="tb" aria-label="Pen" title="Pen" aria-pressed={pen.tool === 'pen'} onClick={() => pen.set({ tool: 'pen' })}>
         <PenLine size={16} aria-hidden />
       </button>
@@ -436,7 +450,7 @@ export function DrawTools({
             title={INK_NAME[c]}
             className="dw-ink"
             style={{ color: inkVar(c) }}
-            onClick={() => pen.set({ color: c, tool: pen.tool === 'eraser' ? 'pen' : pen.tool })}
+            onClick={() => pen.set({ color: c, tool: pen.tool === 'eraser' || pen.tool === 'select' ? 'pen' : pen.tool })}
           >
             <i />
           </button>
@@ -452,7 +466,7 @@ export function DrawTools({
             aria-label={['Thin', 'Medium', 'Thick'][i]}
             title={['Thin', 'Medium', 'Thick'][i]}
             className="tb dw-size"
-            onClick={() => pen.set({ size: i, tool: pen.tool === 'eraser' ? 'pen' : pen.tool })}
+            onClick={() => pen.set({ size: i, tool: pen.tool === 'eraser' || pen.tool === 'select' ? 'pen' : pen.tool })}
           >
             <i style={{ width: 4 + i * 4, height: 4 + i * 4 }} />
           </button>

@@ -841,6 +841,20 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .sheet > .page-ink.on[data-tool='eraser'] { cursor: cell; }
 .page-ink .marker { mix-blend-mode: multiply; }
 :root[data-theme='space'] .page-ink .marker { mix-blend-mode: screen; fill-opacity: 0.6; }
+.sheet > .page-ink:not(.on) path.pen { pointer-events: visiblePainted; cursor: pointer; }
+.sheet > .page-ink.on[data-tool='select'] { cursor: default; }
+.ink-sel-box { fill: color-mix(in srgb, var(--focus) 4%, transparent); stroke: var(--focus); stroke-width: 1; stroke-dasharray: 4 3; cursor: move; }
+.ink-handle { fill: var(--pop-bg); stroke: var(--focus); stroke-width: 1.5; }
+.ink-handle.nw, .ink-handle.se { cursor: nwse-resize; }
+.ink-handle.ne, .ink-handle.sw { cursor: nesw-resize; }
+.ink-marquee { fill: color-mix(in srgb, var(--focus) 6%, transparent); stroke: var(--focus); stroke-width: 1; stroke-dasharray: 3 3; }
+.sheet > .ink-sel-bar {
+  position: absolute; z-index: 3; width: auto; max-width: none; margin: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
+  padding: 2px 2px 2px 10px; border: 1px solid var(--pop-line); border-radius: 8px; background: var(--pop-bg); box-shadow: var(--pop-shadow);
+  color: var(--muted); font-size: 12px; white-space: nowrap;
+}
+.ink-sel-bar .tb { width: 28px; min-width: 28px; height: 28px; color: var(--danger); }
+.ink-sel-bar .tb:hover { background: var(--danger-soft); color: var(--danger); }
 .ink-tools .ink-done { height: 30px; margin-left: 4px; }
 
 /* ---------- Drawing block ---------- */

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Menu, type MenuItem } from '../components/Popups'
-import { Drawing } from './drawing'
+import { Drawing, usePen } from './drawing'
 import { InkTools, PageInkLayer, useInkMode, usePageInk } from './pageink'
 import { Callout, imageToDataUrl, PageLink } from './nodes'
 import { pickImage, SlashCommand } from './slash'
@@ -178,6 +178,13 @@ const highlightColors = [
 function lastHighlight() {
   const v = localStorage.getItem('nd-hl')
   return highlightColors.find((h) => h.value === v) ?? highlightColors[0]
+}
+
+/** Drawing starts with the pen, even if Select was the last tool. */
+function startInk() {
+  const pen = usePen.getState()
+  if (pen.tool === 'select') pen.set({ tool: 'pen' })
+  useInkMode.getState().set(true)
 }
 
 function Toolbar({ editor }: { editor: TEditor }) {
@@ -351,7 +358,7 @@ function Toolbar({ editor }: { editor: TEditor }) {
       <button className="tb" aria-label="Image" onClick={() => pickImage(editor)}>
         <ImageIcon size={16} aria-hidden />
       </button>
-      <button className="tb" aria-label="Draw on the page" title="Draw on the page" onClick={() => useInkMode.getState().set(true)}>
+      <button className="tb" aria-label="Draw on the page" title="Draw on the page" onClick={startInk}>
         <PenLine size={16} aria-hidden />
       </button>
       <button

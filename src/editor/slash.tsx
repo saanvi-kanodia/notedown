@@ -8,6 +8,7 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, us
 import { createNode } from '../db'
 import { imageToDataUrl } from './nodes'
 import { useInkMode } from './pageink'
+import { usePen } from './drawing'
 
 export interface SlashItem {
   title: string
@@ -52,6 +53,7 @@ export function slashItems(pageId: string): SlashItem[] {
       icon: <PenLine size={16} />,
       run: (e, r) => {
         del(e, r).run()
+        if (usePen.getState().tool === 'select') usePen.getState().set({ tool: 'pen' })
         useInkMode.getState().set(true)
       },
     },
