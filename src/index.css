@@ -37,6 +37,8 @@
   --hl-teal: #c9efe9;
   --hl-grey: #e6e6e4;
   --hl-brown: #eddccd;
+  --tc-white: var(--ink);
+  --tc-black: #000000;
   --tc-grey: #787774;
   --tc-brown: #8a5a3c;
   --tc-red: #c4372b;
@@ -143,6 +145,8 @@
   --hl-teal: rgb(80 210 195 / 0.28);
   --hl-grey: rgb(255 255 255 / 0.16);
   --hl-brown: rgb(200 140 90 / 0.32);
+  --tc-white: #ffffff;
+  --tc-black: var(--ink);
   --tc-grey: #a8a8a8;
   --tc-brown: #d6a682;
   --tc-red: #ff8a7d;
@@ -226,6 +230,19 @@
   --sheet-radius: 14px;
   --sheet-blur: blur(28px) saturate(1.4) brightness(1.2);
   --head-bg: rgb(240 243 246 / 0.98);
+  /* Text colours a shade deeper than on White, so they hold on frosted glass. */
+  --tc-white: #ffffff;
+  --tc-black: #000000;
+  --tc-grey: #5c5b58;
+  --tc-brown: #74482b;
+  --tc-red: #ab271c;
+  --tc-orange: #a24f08;
+  --tc-yellow: #7f5f00;
+  --tc-green: #246628;
+  --tc-teal: #13625b;
+  --tc-blue: #22519c;
+  --tc-purple: #663aa8;
+  --tc-pink: #a32a67;
   --sheet-line: rgb(255 255 255 / 0.5);
   --sheet-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 8px 32px rgb(14 22 32 / 0.1);
   --card-bg: rgb(255 255 255 / 0.42);
@@ -293,17 +310,6 @@
   --pop-bg: #fbfcfd;
   --pop-line: rgb(28 40 54 / 0.12);
   --focus: #1c2836;
-  /* Text colours a shade deeper than on White, so they hold on frosted glass. */
-  --tc-grey: #5c5b58;
-  --tc-brown: #74482b;
-  --tc-red: #ab271c;
-  --tc-orange: #a24f08;
-  --tc-yellow: #7f5f00;
-  --tc-green: #246628;
-  --tc-teal: #13625b;
-  --tc-blue: #22519c;
-  --tc-purple: #663aa8;
-  --tc-pink: #a32a67;
 }
 
 :root[data-theme='ocean'] {
@@ -604,6 +610,8 @@ svg.lucide { flex: none; }
 .split .tb:first-child { border-radius: 6px 0 0 6px; }
 .split .caret { min-width: 18px; padding: 0 2px; border-radius: 0 6px 6px 0; color: var(--muted); }
 .split .color-a i { box-shadow: inset 0 0 0 1px var(--line-strong); }
+:root:is([data-theme='forest'], [data-theme='mountain'], [data-theme='ocean']) .ProseMirror [style*='--tc-white'] { text-shadow: 0 1px 2px rgb(0 0 0 / 0.45); }
+.tc-swatch[style*='--tc-white'] { -webkit-text-stroke: 0.7px var(--muted); paint-order: stroke fill; }
 .tc-swatch { width: 14px; text-align: center; font-weight: 600; font-size: 14px; line-height: 1; }
 .hl-swatch { width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .hl-swatch.none { background: linear-gradient(135deg, transparent 45%, var(--danger) 45% 55%, transparent 55%); }

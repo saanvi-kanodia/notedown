@@ -200,6 +200,8 @@ function upgradeColors(doc: JSONContent | null): JSONContent | null {
 /** Text colours are theme tokens too: each theme tunes every colour to read on its own panel. */
 const textColors = [
   { label: 'Default', value: null },
+  { label: 'White', value: 'var(--tc-white)' },
+  { label: 'Black', value: 'var(--tc-black)' },
   { label: 'Grey', value: 'var(--tc-grey)' },
   { label: 'Brown', value: 'var(--tc-brown)' },
   { label: 'Red', value: 'var(--tc-red)' },
@@ -335,7 +337,11 @@ function Toolbar({ editor }: { editor: TEditor }) {
         onClick={(e) =>
           openMenu(
             e,
-            textColors.map((t) => ({
+            // White on the White theme and black on Space would vanish, so those two are left out there.
+            textColors.filter((t) => {
+              const th = document.documentElement.dataset.theme ?? 'white'
+              return !(t.label === 'White' && th === 'white') && !(t.label === 'Black' && th === 'space')
+            }).map((t) => ({
               label: t.label,
               icon: <span className="tc-swatch" style={{ color: t.value ?? 'var(--ink)' }}>A</span>,
               checked: (s.color ?? null) === t.value,
