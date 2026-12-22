@@ -430,6 +430,7 @@ svg.lucide { flex: none; }
   background: rgb(255 255 255 / 0.2); backdrop-filter: blur(10px) saturate(1.3) brightness(1.06);
 }
 :root[data-theme='space'] .sheet.home { background: rgb(8 9 12 / 0.5); backdrop-filter: blur(8px); }
+:root[data-theme='ocean'] .sheet.home { backdrop-filter: blur(4px) saturate(1.2) brightness(1.06); }
 :root:is([data-theme='forest'], [data-theme='mountain'], [data-theme='ocean'], [data-theme='space']) .sheet.home .ghost { background: var(--card-bg); box-shadow: inset 0 0 0 1px var(--line); }
 :root:is([data-theme='forest'], [data-theme='mountain'], [data-theme='ocean'], [data-theme='space']) .sheet.home .ghost:hover { background: var(--card-hover); }
 .sheet > * { box-sizing: border-box; width: 100%; max-width: var(--col); margin-inline: auto; }
