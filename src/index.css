@@ -394,14 +394,14 @@ svg.lucide { flex: none; }
 .side .wordmark:hover { color: var(--side-strong); }
 /* Side margins stay; top and bottom keep only the frame gap, so the panel uses the full height. */
 .main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 var(--inset); }
-/* Full screen sits at the panel's bottom left, in the footer's row. */
-.full-btn { position: absolute; left: calc(var(--inset) + 8px); bottom: 4px; z-index: 6; width: 28px; min-width: 28px; height: 28px; color: var(--muted); }
+/* Full screen sits at the panel's bottom right, in the footer's row. */
+.full-btn { position: absolute; right: calc(var(--inset) + 8px); bottom: 4px; z-index: 6; width: 28px; min-width: 28px; height: 28px; color: var(--muted); }
 .full-btn:hover { color: var(--ink); }
 .app.full .col { padding: 0; gap: 0; }
 .app.full .main { padding: 0; }
-.app.full .full-btn { left: 8px; }
+.app.full .full-btn { right: 8px; }
 /* White keeps its footer in the centred column, so the button lines up with it there. */
-:root[data-theme='white'] .full-btn, :root:not([data-theme]) .full-btn { left: max(8px, calc((100% - var(--col)) / 2 + 8px)); }
+:root[data-theme='white'] .full-btn, :root:not([data-theme]) .full-btn { right: max(8px, calc((100% - var(--col)) / 2 + 8px)); }
 .app.full .sheet { border: 0; border-radius: 0; }
 .app.full .sheet > .sticky-head { border-radius: 0; }
 /* The sheet scrolls by itself, so the toolbar sticks to its top and the footer to its bottom. */
@@ -548,7 +548,7 @@ svg.lucide { flex: none; }
 .title-input::placeholder { color: var(--muted); opacity: 0.6; }
 .sheet > .page-foot {
   position: sticky; bottom: 0; z-index: 4; margin-top: auto; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 20px;
-  min-height: 36px; padding: 0 20px 0 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums;
+  min-height: 36px; padding: 0 48px 0 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums;
   background: var(--head-bg); backdrop-filter: blur(24px);
 }
 .page-foot .saved { display: flex; align-items: center; gap: 6px; }
