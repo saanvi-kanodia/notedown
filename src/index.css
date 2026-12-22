@@ -834,6 +834,15 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .ld-row input:hover { border-color: var(--line); }
 .ld-row input:focus { border-color: var(--line-strong); background: var(--field); }
 
+/* ---------- Ink on the page ---------- */
+.sheet { position: relative; }
+.sheet > .page-ink { position: absolute; left: 0; z-index: 2; max-width: none; width: auto; margin: 0; overflow: visible; pointer-events: none; }
+.sheet > .page-ink.on { pointer-events: auto; touch-action: none; cursor: crosshair; }
+.sheet > .page-ink.on[data-tool='eraser'] { cursor: cell; }
+.page-ink .marker { mix-blend-mode: multiply; }
+:root[data-theme='space'] .page-ink .marker { mix-blend-mode: screen; fill-opacity: 0.6; }
+.ink-tools .ink-done { height: 30px; margin-left: 4px; }
+
 /* ---------- Drawing block ---------- */
 .ProseMirror .drawing { position: relative; margin: 14px 0; border: 1px solid var(--line); border-radius: 10px; user-select: none; }
 .ProseMirror .drawing:hover, .ProseMirror .drawing:focus-within, .ProseMirror .drawing.selected { border-color: var(--line-strong); }

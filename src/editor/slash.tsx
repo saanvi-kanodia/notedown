@@ -2,11 +2,12 @@ import { Extension, type Editor, type Range } from '@tiptap/core'
 import { ReactRenderer } from '@tiptap/react'
 import Suggestion, { type SuggestionProps } from '@tiptap/suggestion'
 import {
-  ChevronRight, Code2, FileText, Heading1, Heading2, Heading3, ImageIcon, Info, List, ListChecks, ListOrdered, Minus, PenLine, Quote, Table, Type,
+  ChevronRight, Code2, FileText, Heading1, Heading2, Heading3, ImageIcon, Info, List, ListChecks, ListOrdered, Minus, PenLine, Quote, SquarePen, Table, Type,
 } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createNode } from '../db'
 import { imageToDataUrl } from './nodes'
+import { useInkMode } from './pageink'
 
 export interface SlashItem {
   title: string
@@ -45,7 +46,16 @@ export function slashItems(pageId: string): SlashItem[] {
     { title: 'Code', keywords: 'code block snippet', icon: <Code2 size={16} />, hint: '```', run: (e, r) => del(e, r).toggleCodeBlock().run() },
     { title: 'Table', keywords: 'table grid', icon: <Table size={16} />, run: (e, r) => del(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
     { title: 'Divider', keywords: 'divider rule line hr', icon: <Minus size={16} />, hint: '---', run: (e, r) => del(e, r).setHorizontalRule().run() },
-    { title: 'Drawing', keywords: 'drawing draw sketch pen ink handwriting doodle', icon: <PenLine size={16} />, run: (e, r) => del(e, r).insertDrawing().run() },
+    {
+      title: 'Draw on the page',
+      keywords: 'draw drawing ink pen handwriting sketch annotate anywhere',
+      icon: <PenLine size={16} />,
+      run: (e, r) => {
+        del(e, r).run()
+        useInkMode.getState().set(true)
+      },
+    },
+    { title: 'Drawing box', keywords: 'drawing box draw sketch canvas doodle', icon: <SquarePen size={16} />, run: (e, r) => del(e, r).insertDrawing().run() },
     {
       title: 'Image',
       keywords: 'image picture photo',

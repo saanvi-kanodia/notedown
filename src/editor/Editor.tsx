@@ -17,6 +17,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Menu, type MenuItem } from '../components/Popups'
 import { Drawing } from './drawing'
+import { InkTools, PageInkLayer, useInkMode, usePageInk } from './pageink'
 import { Callout, imageToDataUrl, PageLink } from './nodes'
 import { pickImage, SlashCommand } from './slash'
 
@@ -45,6 +46,9 @@ const countWords = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0)
 
 export function PageEditor({ pageId, content, onSave, onState, editorRef, title, header }: Props) {
   const timer = useRef<number | undefined>(undefined)
+  const docRef = useRef<HTMLDivElement>(null)
+  const ink = usePageInk(pageId)
+  const inking = useInkMode((s) => s.on)
   const pending = useRef<null | (() => Promise<void>)>(null)
 
   // The stored page is read once; later saves must not reset the editor.
@@ -131,12 +135,13 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
     <>
       <div className="sticky-head">
         {header}
-        <Toolbar editor={editor} />
+        {inking ? <InkTools ink={ink} /> : <Toolbar editor={editor} />}
       </div>
-      <div className="doc">
+      <div className="doc" ref={docRef}>
         {title}
         <EditorContent editor={editor} />
       </div>
+      <PageInkLayer ink={ink} docRef={docRef} />
     </>
   )
 }
@@ -346,7 +351,7 @@ function Toolbar({ editor }: { editor: TEditor }) {
       <button className="tb" aria-label="Image" onClick={() => pickImage(editor)}>
         <ImageIcon size={16} aria-hidden />
       </button>
-      <button className="tb" aria-label="Drawing" title="Drawing" onClick={() => c().insertDrawing().run()}>
+      <button className="tb" aria-label="Draw on the page" title="Draw on the page" onClick={() => useInkMode.getState().set(true)}>
         <PenLine size={16} aria-hidden />
       </button>
       <button

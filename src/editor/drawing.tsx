@@ -2,7 +2,7 @@ import { Node } from '@tiptap/core'
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react'
 import { getStroke } from 'perfect-freehand'
 import { Eraser, Highlighter, PenLine, Redo2, Trash2, Undo2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import { useUI } from '../store'
 
@@ -30,7 +30,7 @@ export interface Stroke {
 const W = 1000
 const MIN_H = 160
 const MAX_H = 4000
-const SIZES: Record<'pen' | 'marker', number[]> = { pen: [3, 6, 11], marker: [16, 28, 44] }
+export const SIZES: Record<'pen' | 'marker', number[]> = { pen: [3, 6, 11], marker: [16, 28, 44] }
 const INK_NAME: Record<Ink, string> = { ink: 'Ink', red: 'Red', orange: 'Orange', green: 'Green', blue: 'Blue', purple: 'Purple' }
 const inkVar = (c: Ink) => (c === 'ink' ? 'var(--ink)' : `var(--draw-${c})`)
 
@@ -48,7 +48,7 @@ const saved = (() => {
     return {}
   }
 })()
-const usePen = create<Pen>((set, get) => ({
+export const usePen = create<Pen>((set, get) => ({
   tool: saved.tool ?? 'pen',
   color: saved.color ?? 'ink',
   size: saved.size ?? 1,
@@ -89,7 +89,7 @@ function pathOf(points: number[][]) {
   return d + 'Z'
 }
 
-function StrokePath({ s, live }: { s: Stroke; live?: boolean }) {
+export function StrokePath({ s, live }: { s: Stroke; live?: boolean }) {
   return (
     <path
       d={pathOf(outline(s, !live))}
@@ -101,7 +101,7 @@ function StrokePath({ s, live }: { s: Stroke; live?: boolean }) {
 }
 
 /** True when the eraser at (x, y) touches the stroke. */
-function hits(s: Stroke, x: number, y: number, r: number) {
+export function hits(s: Stroke, x: number, y: number, r: number) {
   const reach = r + s.size / 2
   for (let i = 0; i < s.pts.length; i += 3) {
     const dx = s.pts[i] - x
@@ -317,73 +317,22 @@ function DrawingView({ node, updateAttributes, deleteNode, selected }: ReactNode
 
   return (
     <NodeViewWrapper className={`drawing${selected ? ' selected' : ''}`} contentEditable={false} data-tool={pen.tool} onKeyDown={onKey}>
-      <div className="dw-tools" role="toolbar" aria-label="Drawing tools">
-        <button className="tb" aria-label="Pen" title="Pen" aria-pressed={pen.tool === 'pen'} onClick={() => pen.set({ tool: 'pen' })}>
-          <PenLine size={16} aria-hidden />
-        </button>
-        <button className="tb" aria-label="Marker" title="Marker" aria-pressed={pen.tool === 'marker'} onClick={() => pen.set({ tool: 'marker' })}>
-          <Highlighter size={16} aria-hidden />
-        </button>
-        <button className="tb" aria-label="Eraser" title="Eraser: wipes whole strokes" aria-pressed={pen.tool === 'eraser'} onClick={() => pen.set({ tool: 'eraser' })}>
-          <Eraser size={16} aria-hidden />
-        </button>
-        <span className="sep" aria-hidden />
-        <span role="radiogroup" aria-label="Colour" className="dw-inks">
-          {INKS.map((c) => (
-            <button
-              key={c}
-              role="radio"
-              aria-checked={pen.color === c}
-              aria-label={INK_NAME[c]}
-              title={INK_NAME[c]}
-              className="dw-ink"
-              style={{ color: inkVar(c) }}
-              onClick={() => pen.set({ color: c, tool: pen.tool === 'eraser' ? 'pen' : pen.tool })}
-            >
-              <i />
-            </button>
-          ))}
-        </span>
-        <span className="sep" aria-hidden />
-        <span role="radiogroup" aria-label="Size" className="dw-sizes">
-          {[0, 1, 2].map((i) => (
-            <button
-              key={i}
-              role="radio"
-              aria-checked={pen.size === i}
-              aria-label={['Thin', 'Medium', 'Thick'][i]}
-              title={['Thin', 'Medium', 'Thick'][i]}
-              className="tb dw-size"
-              onClick={() => pen.set({ size: i, tool: pen.tool === 'eraser' ? 'pen' : pen.tool })}
-            >
-              <i style={{ width: 4 + i * 4, height: 4 + i * 4 }} />
-            </button>
-          ))}
-        </span>
-        <span className="sep" aria-hidden />
-        <button className="tb" aria-label="Undo" title="Undo  ⌘Z" disabled={!canUndo} onClick={undo}>
-          <Undo2 size={16} aria-hidden />
-        </button>
-        <button className="tb" aria-label="Redo" title="Redo  ⇧⌘Z" disabled={!canRedo} onClick={redo}>
-          <Redo2 size={16} aria-hidden />
-        </button>
-        <span className="dw-spacer" />
-        <button
-          className="tb"
-          aria-label="Clear drawing"
-          title="Clear drawing"
-          disabled={strokes.length === 0}
-          onClick={() =>
-            useUI.getState().ask({
-              title: 'Clear this drawing?',
-              body: 'Every stroke in it goes. You can bring them back with Undo.',
-              confirm: 'Clear',
-              onConfirm: () => commit([]),
-            })
-          }
-        >
-          <Trash2 size={16} aria-hidden />
-        </button>
+      <DrawTools
+        className="dw-tools"
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={undo}
+        onRedo={redo}
+        clearDisabled={strokes.length === 0}
+        onClear={() =>
+          useUI.getState().ask({
+            title: 'Clear this drawing?',
+            body: 'Every stroke in it goes. You can bring them back with Undo.',
+            confirm: 'Clear',
+            onConfirm: () => commit([]),
+          })
+        }
+      >
         <button
           className="tb"
           aria-label="Remove drawing"
@@ -401,7 +350,7 @@ function DrawingView({ node, updateAttributes, deleteNode, selected }: ReactNode
         >
           <X size={16} aria-hidden />
         </button>
-      </div>
+      </DrawTools>
       <svg
         ref={svgRef}
         className="dw-canvas"
@@ -439,5 +388,88 @@ function DrawingView({ node, updateAttributes, deleteNode, selected }: ReactNode
         }}
       />
     </NodeViewWrapper>
+  )
+}
+
+/** Pen, marker, eraser, colours, sizes, undo and redo, then whatever the caller adds at the end. */
+export function DrawTools({
+  className,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  onClear,
+  clearDisabled,
+  clearLabel = 'Clear drawing',
+  children,
+}: {
+  className: string
+  canUndo: boolean
+  canRedo: boolean
+  onUndo: () => void
+  onRedo: () => void
+  onClear: () => void
+  clearDisabled: boolean
+  clearLabel?: string
+  children?: ReactNode
+}) {
+  const pen = usePen()
+  return (
+    <div className={className} role="toolbar" aria-label="Drawing tools">
+      <button className="tb" aria-label="Pen" title="Pen" aria-pressed={pen.tool === 'pen'} onClick={() => pen.set({ tool: 'pen' })}>
+        <PenLine size={16} aria-hidden />
+      </button>
+      <button className="tb" aria-label="Marker" title="Marker" aria-pressed={pen.tool === 'marker'} onClick={() => pen.set({ tool: 'marker' })}>
+        <Highlighter size={16} aria-hidden />
+      </button>
+      <button className="tb" aria-label="Eraser" title="Eraser: wipes whole strokes" aria-pressed={pen.tool === 'eraser'} onClick={() => pen.set({ tool: 'eraser' })}>
+        <Eraser size={16} aria-hidden />
+      </button>
+      <span className="sep" aria-hidden />
+      <span role="radiogroup" aria-label="Colour" className="dw-inks">
+        {INKS.map((c) => (
+          <button
+            key={c}
+            role="radio"
+            aria-checked={pen.color === c}
+            aria-label={INK_NAME[c]}
+            title={INK_NAME[c]}
+            className="dw-ink"
+            style={{ color: inkVar(c) }}
+            onClick={() => pen.set({ color: c, tool: pen.tool === 'eraser' ? 'pen' : pen.tool })}
+          >
+            <i />
+          </button>
+        ))}
+      </span>
+      <span className="sep" aria-hidden />
+      <span role="radiogroup" aria-label="Size" className="dw-sizes">
+        {[0, 1, 2].map((i) => (
+          <button
+            key={i}
+            role="radio"
+            aria-checked={pen.size === i}
+            aria-label={['Thin', 'Medium', 'Thick'][i]}
+            title={['Thin', 'Medium', 'Thick'][i]}
+            className="tb dw-size"
+            onClick={() => pen.set({ size: i, tool: pen.tool === 'eraser' ? 'pen' : pen.tool })}
+          >
+            <i style={{ width: 4 + i * 4, height: 4 + i * 4 }} />
+          </button>
+        ))}
+      </span>
+      <span className="sep" aria-hidden />
+      <button className="tb" aria-label="Undo" title="Undo  ⌘Z" disabled={!canUndo} onClick={onUndo}>
+        <Undo2 size={16} aria-hidden />
+      </button>
+      <button className="tb" aria-label="Redo" title="Redo  ⇧⌘Z" disabled={!canRedo} onClick={onRedo}>
+        <Redo2 size={16} aria-hidden />
+      </button>
+      <span className="dw-spacer" />
+      <button className="tb" aria-label={clearLabel} title={clearLabel} disabled={clearDisabled} onClick={onClear}>
+        <Trash2 size={16} aria-hidden />
+      </button>
+      {children}
+    </div>
   )
 }

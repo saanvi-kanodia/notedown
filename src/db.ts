@@ -60,6 +60,13 @@ export interface QuickNote {
 export const NOTE_COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'] as const
 export type NoteColor = (typeof NOTE_COLORS)[number]
 
+/** Ink drawn straight on a page, kept apart from the page's text. Strokes are in page pixels. */
+export interface PageInk {
+  id: string
+  strokes: unknown[]
+  updatedAt: number
+}
+
 export interface Setting {
   key: string
   value: unknown
@@ -71,6 +78,7 @@ class NoteDB extends Dexie {
   files!: Table<FileRow, string>
   settings!: Table<Setting, string>
   notes!: Table<QuickNote, string>
+  inks!: Table<PageInk, string>
 
   constructor() {
     super('notedown')
@@ -81,6 +89,7 @@ class NoteDB extends Dexie {
       settings: 'key',
     })
     this.version(2).stores({ notes: 'id, createdAt' })
+    this.version(3).stores({ inks: 'id' })
   }
 }
 
@@ -152,9 +161,10 @@ export function descendantsOf(id: string, all: TreeNode[]) {
 export async function purgeNode(id: string) {
   const all = await db.nodes.toArray()
   const ids = [id, ...descendantsOf(id, all).map((n) => n.id)]
-  await db.transaction('rw', db.nodes, db.docs, async () => {
+  await db.transaction('rw', db.nodes, db.docs, db.inks, async () => {
     await db.nodes.bulkDelete(ids)
     await db.docs.bulkDelete(ids)
+    await db.inks.bulkDelete(ids)
   })
 }
 
