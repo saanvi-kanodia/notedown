@@ -72,7 +72,7 @@ export function BoardView({ archive }: { archive: boolean }) {
   const others = archive ? shown : shown.filter((n) => !n.pinned)
 
   return (
-    <div className="sheet">
+    <div className="sheet board">
       <div className="view board">
         <div className="view-head">
           <h1>{archive ? 'Archive' : 'Quick notes'}</h1>

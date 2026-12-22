@@ -100,7 +100,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
 
   const editor = useEditor({
     extensions,
-    content: initialContent,
+    content: typeof initialContent === "string" ? initialContent : upgradeColors(initialContent),
     editorProps: EDITOR_PROPS,
     onCreate: ({ editor }) => onState({ status: 'saved', at: null, words: countWords(editor.getText()) }),
     onUpdate: ({ editor }) => {
@@ -179,24 +179,51 @@ const blockTypes = [
   { label: 'Code', test: (e: TEditor) => e.isActive('codeBlock'), run: (e: TEditor) => e.chain().focus().toggleCodeBlock().run() },
 ]
 
+/** Pages coloured before the theme tokens stored fixed hex values: map them to their tokens on load. */
+const OLD_COLORS: Record<string, string> = {
+  '#7a7a7a': 'var(--tc-grey)', '#c4372b': 'var(--tc-red)', '#c76a12': 'var(--tc-orange)',
+  '#2f7d32': 'var(--tc-green)', '#2d63b8': 'var(--tc-blue)', '#7a4cc2': 'var(--tc-purple)',
+}
+function upgradeColors(doc: JSONContent | null): JSONContent | null {
+  if (!doc) return doc
+  const walk = (n: JSONContent): JSONContent => ({
+    ...n,
+    marks: n.marks?.map((m) => {
+      const c = m.attrs?.color
+      return m.type === 'textStyle' && typeof c === 'string' && OLD_COLORS[c.toLowerCase()] ? { ...m, attrs: { ...m.attrs, color: OLD_COLORS[c.toLowerCase()] } } : m
+    }),
+    content: n.content?.map(walk),
+  })
+  return walk(doc)
+}
+
+/** Text colours are theme tokens too: each theme tunes every colour to read on its own panel. */
 const textColors = [
   { label: 'Default', value: null },
-  { label: 'Grey', value: '#7A7A7A' },
-  { label: 'Red', value: '#C4372B' },
-  { label: 'Orange', value: '#C76A12' },
-  { label: 'Green', value: '#2F7D32' },
-  { label: 'Blue', value: '#2D63B8' },
-  { label: 'Purple', value: '#7A4CC2' },
+  { label: 'Grey', value: 'var(--tc-grey)' },
+  { label: 'Brown', value: 'var(--tc-brown)' },
+  { label: 'Red', value: 'var(--tc-red)' },
+  { label: 'Orange', value: 'var(--tc-orange)' },
+  { label: 'Yellow', value: 'var(--tc-yellow)' },
+  { label: 'Green', value: 'var(--tc-green)' },
+  { label: 'Teal', value: 'var(--tc-teal)' },
+  { label: 'Blue', value: 'var(--tc-blue)' },
+  { label: 'Purple', value: 'var(--tc-purple)' },
+  { label: 'Pink', value: 'var(--tc-pink)' },
 ]
 
 /** Highlight colours are theme tokens, so a page reads well in every theme. */
 const highlightColors = [
   { label: 'Yellow', value: 'var(--hl-yellow)' },
-  { label: 'Green', value: 'var(--hl-green)' },
-  { label: 'Blue', value: 'var(--hl-blue)' },
+  { label: 'Orange', value: 'var(--hl-orange)' },
+  { label: 'Red', value: 'var(--hl-red)' },
   { label: 'Pink', value: 'var(--hl-pink)' },
   { label: 'Purple', value: 'var(--hl-purple)' },
-  { label: 'Orange', value: 'var(--hl-orange)' },
+  { label: 'Blue', value: 'var(--hl-blue)' },
+  { label: 'Teal', value: 'var(--hl-teal)' },
+  { label: 'Green', value: 'var(--hl-green)' },
+  { label: 'Brown', value: 'var(--hl-brown)' },
+  { label: 'Grey', value: 'var(--hl-grey)' },
 ]
 
 function lastHighlight() {
@@ -303,13 +330,15 @@ function Toolbar({ editor }: { editor: TEditor }) {
       <button
         className="tb"
         aria-label="Text colour"
+        title="Text colour"
         aria-haspopup="menu"
         onClick={(e) =>
           openMenu(
             e,
             textColors.map((t) => ({
               label: t.label,
-              icon: <span style={{ width: 14, height: 14, borderRadius: 4, background: t.value ?? 'var(--ink)' }} />,
+              icon: <span className="tc-swatch" style={{ color: t.value ?? 'var(--ink)' }}>A</span>,
+              checked: (s.color ?? null) === t.value,
               run: () => (t.value ? c().setColor(t.value).run() : c().unsetColor().run()),
             })),
           )

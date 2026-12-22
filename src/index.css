@@ -33,6 +33,20 @@
   --hl-pink: #ffd6e6;
   --hl-purple: #e5dafc;
   --hl-orange: #ffdfbd;
+  --hl-red: #ffd5cf;
+  --hl-teal: #c9efe9;
+  --hl-grey: #e6e6e4;
+  --hl-brown: #eddccd;
+  --tc-grey: #787774;
+  --tc-brown: #8a5a3c;
+  --tc-red: #c4372b;
+  --tc-orange: #c4610f;
+  --tc-yellow: #9a7400;
+  --tc-green: #2f7d32;
+  --tc-teal: #1d7a74;
+  --tc-blue: #2d63b8;
+  --tc-purple: #7a4cc2;
+  --tc-pink: #c2387e;
   --draw-red: #d63a2c;
   --draw-orange: #e07a12;
   --draw-green: #2e8a4a;
@@ -125,6 +139,20 @@
   --hl-pink: rgb(255 120 180 / 0.3);
   --hl-purple: rgb(170 130 255 / 0.32);
   --hl-orange: rgb(255 160 70 / 0.32);
+  --hl-red: rgb(255 110 100 / 0.3);
+  --hl-teal: rgb(80 210 195 / 0.28);
+  --hl-grey: rgb(255 255 255 / 0.16);
+  --hl-brown: rgb(200 140 90 / 0.32);
+  --tc-grey: #a8a8a8;
+  --tc-brown: #d6a682;
+  --tc-red: #ff8a7d;
+  --tc-orange: #ffb066;
+  --tc-yellow: #ffd75e;
+  --tc-green: #7fdc94;
+  --tc-teal: #6fd8cc;
+  --tc-blue: #8ab8ff;
+  --tc-purple: #c3a3ff;
+  --tc-pink: #ff8fc6;
   --draw-red: #ff7b6e;
   --draw-orange: #ffad5c;
   --draw-green: #6fd48c;
@@ -265,6 +293,17 @@
   --pop-bg: #fbfcfd;
   --pop-line: rgb(28 40 54 / 0.12);
   --focus: #1c2836;
+  /* Text colours a shade deeper than on White, so they hold on frosted glass. */
+  --tc-grey: #5c5b58;
+  --tc-brown: #74482b;
+  --tc-red: #ab271c;
+  --tc-orange: #a24f08;
+  --tc-yellow: #7f5f00;
+  --tc-green: #246628;
+  --tc-teal: #13625b;
+  --tc-blue: #22519c;
+  --tc-purple: #663aa8;
+  --tc-pink: #a32a67;
 }
 
 :root[data-theme='ocean'] {
@@ -430,13 +469,20 @@ svg.lucide { flex: none; }
   background: rgb(255 255 255 / 0.2); backdrop-filter: blur(10px) saturate(1.3) brightness(1.06);
 }
 :root[data-theme='space'] .sheet.home { background: rgb(8 9 12 / 0.5); backdrop-filter: blur(8px); }
-/* Ocean's photo is dark, so its Home panel is a light smoke with light text, like Space. */
-:root[data-theme='ocean'] .sheet.home {
+/* Ocean's photo is dark, so Home and Quick notes are a dark smoke with light text, like Space. */
+:root[data-theme='ocean'] .sheet:is(.home, .board) {
   background: rgb(6 16 26 / 0.42); backdrop-filter: blur(4px) saturate(1.2);
   --ink: #ffffff; --ink-soft: rgb(255 255 255 / 0.92); --muted: rgb(255 255 255 / 0.8);
   --line: rgb(255 255 255 / 0.14); --line-strong: rgb(255 255 255 / 0.22); --hover: rgb(255 255 255 / 0.08);
   --card-bg: rgb(255 255 255 / 0.1); --card-hover: rgb(255 255 255 / 0.18); --focus: #ffffff;
   color: var(--ink); text-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+}
+:root[data-theme='ocean'] .sheet.board {
+  background: rgb(6 16 26 / 0.6);
+  --note-red: #5a2a2a; --note-orange: #583820; --note-yellow: #554a1c; --note-green: #24432e; --note-teal: #1c4542;
+  --note-blue: #213b58; --note-purple: #382e55; --note-pink: #4f2a42; --note-grey: #36373b; --note-mix: 70%;
+  --note-lift: 0 2px 10px rgb(0 0 0 / 0.35); --field: rgb(0 0 0 / 0.25); --field-line: rgb(255 255 255 / 0.16);
+  --chip-bg: rgb(255 255 255 / 0.1); --selected: rgb(255 255 255 / 0.18); --check: #8ab8ff;
 }
 :root:is([data-theme='forest'], [data-theme='mountain'], [data-theme='ocean'], [data-theme='space']) .sheet.home .ghost { background: var(--card-bg); box-shadow: inset 0 0 0 1px var(--line); }
 :root:is([data-theme='forest'], [data-theme='mountain'], [data-theme='ocean'], [data-theme='space']) .sheet.home .ghost:hover { background: var(--card-hover); }
@@ -558,6 +604,7 @@ svg.lucide { flex: none; }
 .split .tb:first-child { border-radius: 6px 0 0 6px; }
 .split .caret { min-width: 18px; padding: 0 2px; border-radius: 0 6px 6px 0; color: var(--muted); }
 .split .color-a i { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.tc-swatch { width: 14px; text-align: center; font-weight: 600; font-size: 14px; line-height: 1; }
 .hl-swatch { width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .hl-swatch.none { background: linear-gradient(135deg, transparent 45%, var(--danger) 45% 55%, transparent 55%); }
 .color-a i { width: 14px; height: 3px; border-radius: 2px; background: currentColor; }
