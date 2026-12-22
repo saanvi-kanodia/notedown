@@ -1,4 +1,4 @@
-import { ChevronRight, FileText, House, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Settings, Trash2 } from 'lucide-react'
+import { ChevronRight, FileText, GripVertical, House, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Settings, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { moveToTrash, newChild, newNotebook } from '../actions'
 import { canHold, moveNode, renameNode, type TreeNode } from '../db'
@@ -174,6 +174,7 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
           e.preventDefault()
         }}
       >
+        {!renaming && <GripVertical className="grip" size={12} aria-hidden />}
         {hasKids || node.kind !== 'page' ? (
           <button
             className="twisty"

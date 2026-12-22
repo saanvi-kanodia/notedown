@@ -477,10 +477,15 @@ svg.lucide { flex: none; }
 .nav-label { display: flex; align-items: center; justify-content: space-between; min-height: 24px; margin: 14px 0 2px; padding: 0 4px 0 8px; color: var(--side-muted); font-size: 12px; font-weight: 500; }
 .nav-label:first-child { margin-top: 2px; }
 .row {
-  position: relative; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 4px 0 calc(6px + var(--depth, 0) * 18px);
+  position: relative; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 4px 0 calc(14px + var(--depth, 0) * 18px);
   border-radius: 6px; color: var(--side-ink); cursor: pointer; user-select: none;
 }
 .row:hover { background: var(--side-hover); color: var(--side-strong); }
+/* Six dots on hover say a row can be dragged to rearrange. */
+.row .grip { position: absolute; left: calc(1px + var(--depth, 0) * 18px); top: 50%; margin-top: -6px; color: var(--side-muted); opacity: 0; cursor: grab; transition: opacity 0.12s ease; }
+.row:is(:hover, :focus-visible) .grip { opacity: 1; }
+.row:active .grip { cursor: grabbing; }
+@media (hover: none) { .row .grip { display: none; } }
 .row[aria-current='page'] { background: var(--side-selected); color: var(--side-strong); }
 .side .tb { color: var(--side-ink); }
 .side .tb:hover { background: var(--side-hover); color: var(--side-strong); }
@@ -761,7 +766,7 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .h2-row h2 { margin: 0; }
 .h2-row:first-child { margin-top: 0; }
 .h2-row .text-btn { font-size: 13px; color: var(--muted); }
-.row:is(.drop-before, .drop-after)::after { content: ''; position: absolute; left: calc(6px + var(--depth, 0) * 18px); right: 4px; height: 2px; border-radius: 1px; background: var(--side-strong); pointer-events: none; }
+.row:is(.drop-before, .drop-after)::after { content: ''; position: absolute; left: calc(14px + var(--depth, 0) * 18px); right: 4px; height: 2px; border-radius: 1px; background: var(--side-strong); pointer-events: none; }
 .row.drop-before::after { top: -2px; }
 .row.drop-after::after { bottom: -2px; }
 .row.drop-inside { background: var(--side-selected); box-shadow: inset 0 0 0 1px var(--side-strong); }
