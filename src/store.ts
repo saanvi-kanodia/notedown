@@ -62,6 +62,12 @@ interface UI {
   /** The centre panel fills the screen: no sidebar, no top bar. */
   full: boolean
   setFull: (on: boolean) => void
+  /** How large a page reads, 0.5 to 2, kept on this device. */
+  zoom: number
+  setZoom: (z: number) => void
+  /** The centre panel is tucked away so the background shows. */
+  mini: boolean
+  setMini: (on: boolean) => void
   /** The quick note open in the editor dialog. */
   openNote: string | null
   setOpenNote: (id: string | null) => void
@@ -101,6 +107,14 @@ export const useUI = create<UI>((set, get) => ({
   },
   full: false,
   setFull: (on) => set({ full: on }),
+  zoom: Math.min(2, Math.max(0.5, Number(localStorage.getItem('nd-zoom')) || 1)),
+  setZoom: (z) => {
+    const v = Math.round(Math.min(2, Math.max(0.5, z)) * 100) / 100
+    localStorage.setItem('nd-zoom', String(v))
+    set({ zoom: v })
+  },
+  mini: false,
+  setMini: (on) => set({ mini: on }),
   openNote: null,
   setOpenNote: (id) => set({ openNote: id }),
   compose: null,

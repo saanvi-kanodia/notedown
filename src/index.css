@@ -442,13 +442,26 @@ svg.lucide { flex: none; }
 /* Side margins stay; top and bottom keep only the frame gap, so the panel uses the full height. */
 .main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 var(--inset); }
 /* Full screen sits at the panel's bottom right, in the footer's row. */
-.full-btn { position: absolute; right: calc(var(--inset) + 8px); bottom: 4px; z-index: 6; width: 28px; min-width: 28px; height: 28px; color: var(--muted); }
-.full-btn:hover { color: var(--ink); }
+.view-ctl { position: absolute; right: calc(var(--inset) + 8px); bottom: 4px; z-index: 6; display: flex; align-items: center; gap: 2px; }
+.view-ctl .tb { width: 28px; min-width: 28px; height: 28px; color: var(--muted); }
+.view-ctl .tb:hover:not(:disabled) { color: var(--ink); }
+.view-ctl .tb:disabled { opacity: 0.4; }
+.view-ctl .zoom-pct { width: auto; min-width: 44px; padding: 0 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
+/* The page and its ink grow and shrink together; the toolbar and footer stay put. */
+.sheet > .doc, .sheet > .page-ink, .sheet > .ink-sel-bar { zoom: var(--zoom, 1); }
+/* Minimise: the panel steps aside so only the background shows. */
+.main > .sheet { transition: opacity 200ms ease, transform 240ms ease; }
+.app.minimised .main > .sheet { opacity: 0; transform: translateY(32px) scale(0.98); pointer-events: none; visibility: hidden; transition: opacity 200ms ease, transform 240ms ease, visibility 0s 240ms; }
+.mini-pill { position: absolute; left: 50%; bottom: 24px; z-index: 6; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; transform: translateX(-50%);
+  border: 1px solid var(--line); border-radius: 999px; background: var(--chip-bg); backdrop-filter: var(--chip-blur, none); color: var(--ink); font-size: 13px; font-weight: 500; }
+.mini-pill:hover { background: var(--card-hover, var(--hover)); }
+.mini-pill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .main > .sheet, .app.minimised .main > .sheet { transition: none; transform: none; } }
 .app.full .col { padding: 0; gap: 0; }
 .app.full .main { padding: 0; }
-.app.full .full-btn { right: 8px; }
+.app.full .view-ctl { right: 8px; }
 /* White keeps its footer in the centred column, so the button lines up with it there. */
-:root[data-theme='white'] .full-btn, :root:not([data-theme]) .full-btn { right: max(8px, calc((100% - var(--col)) / 2 + 8px)); }
+:root[data-theme='white'] .view-ctl, :root:not([data-theme]) .view-ctl { right: max(8px, calc((100% - var(--col)) / 2 + 8px)); }
 .app.full .sheet { border: 0; border-radius: 0; }
 .app.full .sheet > .sticky-head { border-radius: 0; }
 /* The sheet scrolls by itself, so the toolbar sticks to its top and the footer to its bottom. */
@@ -626,7 +639,7 @@ svg.lucide { flex: none; }
 .title-input::placeholder { color: var(--muted); opacity: 0.6; }
 .sheet > .page-foot {
   position: sticky; bottom: 0; z-index: 4; margin-top: auto; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 20px;
-  min-height: 36px; padding: 0 48px 0 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums;
+  min-height: 36px; padding: 0 196px 0 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums;
   background: var(--head-bg);
 }
 .page-foot .saved { display: flex; align-items: center; gap: 6px; }

@@ -1,4 +1,4 @@
-import { FileText, Maximize2, Minimize2, Palette as PaletteIcon, Plus, Search, Settings, SquareCheck, StickyNote } from 'lucide-react'
+import { FileText, Maximize2, Minimize2, PanelBottomClose, PanelBottomOpen, Palette as PaletteIcon, Plus, Search, Settings, SquareCheck, StickyNote, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { newPage } from './actions'
 import { BoardView, composeNote, NoteDialogHost } from './components/Board'
@@ -18,6 +18,7 @@ export default function App() {
   const setPalette = useUI((s) => s.setPalette)
   const sideOpen = useUI((s) => s.sideOpen)
   const full = useUI((s) => s.full)
+  const mini = useUI((s) => s.mini)
 
   // Leaving the browser's full screen (Esc, or the system's own controls) leaves ours too.
   useEffect(() => {
@@ -27,6 +28,11 @@ export default function App() {
     document.addEventListener('fullscreenchange', sync)
     return () => document.removeEventListener('fullscreenchange', sync)
   }, [])
+  // Going somewhere new brings a minimised panel back.
+  const where = JSON.stringify(route)
+  useEffect(() => {
+    useUI.getState().setMini(false)
+  }, [where])
   const [themeMenu, setThemeMenu] = useState<HTMLElement | null>(null)
   const [newMenu, setNewMenu] = useState<HTMLElement | null>(null)
   useApplyPrefs(prefs)
@@ -59,7 +65,7 @@ export default function App() {
   }, [title])
 
   return (
-    <div className={`app${full ? ' full' : ''}`}>
+    <div className={`app${full ? ' full' : ''}${mini ? ' minimised' : ''}`}>
       <Backdrop />
       {!full && (sideOpen ? <Sidebar tree={tree} /> : <Rail tree={tree} />)}
       <div className="col">
@@ -120,15 +126,7 @@ export default function App() {
         </div>
       </header>}
         <main className="main">
-          <button
-            className="tb full-btn"
-            aria-label={full ? 'Exit full screen' : 'Full screen'}
-            title={full ? 'Exit full screen  Esc' : 'Full screen'}
-            aria-pressed={full}
-            onClick={() => toggleFull(!full)}
-          >
-            {full ? <Minimize2 size={15} aria-hidden /> : <Maximize2 size={15} aria-hidden />}
-          </button>
+          <ViewControls page={route.name === 'page'} />
           {!tree ? null : route.name === 'page' ? (
             <PageView id={route.id} tree={tree} />
           ) : route.name === 'notes' ? (
@@ -147,6 +145,91 @@ export default function App() {
       <ConfirmHost />
       <ToastHost />
     </div>
+  )
+}
+
+const ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
+const stepZoom = (dir: 1 | -1) => {
+  const { zoom, setZoom } = useUI.getState()
+  const next = dir > 0 ? ZOOMS.find((z) => z > zoom + 0.001) : [...ZOOMS].reverse().find((z) => z < zoom - 0.001)
+  if (next) setZoom(next)
+}
+
+/** Bottom right of the panel: zoom (on pages), minimise and full screen. */
+function ViewControls({ page }: { page: boolean }) {
+  const full = useUI((s) => s.full)
+  const mini = useUI((s) => s.mini)
+  const zoom = useUI((s) => s.zoom)
+  const setMini = useUI((s) => s.setMini)
+
+  // The page's zoom is a CSS variable, so the text and its ink scale together.
+  useEffect(() => {
+    document.documentElement.style.setProperty('--zoom', String(zoom))
+  }, [zoom])
+
+  // ⌥⌘= and ⌥⌘− zoom, ⌥⌘0 resets; a trackpad pinch over a page zooms it too. Esc brings a minimised panel back.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && useUI.getState().mini) {
+        e.preventDefault()
+        useUI.getState().setMini(false)
+        return
+      }
+      if (!page || !e.altKey || !(e.metaKey || e.ctrlKey)) return
+      if (e.code === 'Equal') stepZoom(1)
+      else if (e.code === 'Minus') stepZoom(-1)
+      else if (e.code === 'Digit0') useUI.getState().setZoom(1)
+      else return
+      e.preventDefault()
+    }
+    let acc = 0
+    const wheel = (e: WheelEvent) => {
+      if (!page || !e.ctrlKey || !(e.target as HTMLElement).closest?.('.sheet')) return
+      e.preventDefault()
+      acc += e.deltaY
+      if (Math.abs(acc) < 12) return
+      const { zoom, setZoom } = useUI.getState()
+      setZoom(zoom * (acc < 0 ? 1.06 : 1 / 1.06))
+      acc = 0
+    }
+    window.addEventListener('keydown', key)
+    window.addEventListener('wheel', wheel, { passive: false })
+    return () => {
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('wheel', wheel)
+    }
+  }, [page])
+
+  return (
+    <>
+      <div className="view-ctl" role="toolbar" aria-label="View">
+        {page && !mini && (
+          <>
+            <button className="tb" aria-label="Zoom out" title="Zoom out  ⌥⌘−" disabled={zoom <= 0.5} onClick={() => stepZoom(-1)}>
+              <ZoomOut size={15} aria-hidden />
+            </button>
+            <button className="tb zoom-pct" aria-label={`Zoom ${Math.round(zoom * 100)} percent, reset to 100`} title="Back to 100%  ⌥⌘0" onClick={() => useUI.getState().setZoom(1)}>
+              {Math.round(zoom * 100)}%
+            </button>
+            <button className="tb" aria-label="Zoom in" title="Zoom in  ⌥⌘=" disabled={zoom >= 2} onClick={() => stepZoom(1)}>
+              <ZoomIn size={15} aria-hidden />
+            </button>
+          </>
+        )}
+        <button className="tb" aria-label={mini ? 'Show panel' : 'Minimise'} title={mini ? 'Show panel  Esc' : 'Minimise'} aria-pressed={mini} onClick={() => setMini(!mini)}>
+          {mini ? <PanelBottomOpen size={15} aria-hidden /> : <PanelBottomClose size={15} aria-hidden />}
+        </button>
+        <button className="tb" aria-label={full ? 'Exit full screen' : 'Full screen'} title={full ? 'Exit full screen  Esc' : 'Full screen'} aria-pressed={full} onClick={() => toggleFull(!full)}>
+          {full ? <Minimize2 size={15} aria-hidden /> : <Maximize2 size={15} aria-hidden />}
+        </button>
+      </div>
+      {mini && (
+        <button className="mini-pill" onClick={() => setMini(false)}>
+          <PanelBottomOpen size={15} aria-hidden />
+          Show panel
+        </button>
+      )}
+    </>
   )
 }
 

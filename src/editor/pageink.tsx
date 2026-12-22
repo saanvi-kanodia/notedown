@@ -168,6 +168,8 @@ export function PageInkLayer({ ink, docRef }: { ink: PageInkState; docRef: React
   const setOn = useInkMode((s) => s.set)
   const pen = usePen()
   const svgRef = useRef<SVGSVGElement>(null)
+  // Page zoom scales the text and this layer alike; strokes keep page units, so they stay put on the text.
+  const z = useUI((st) => st.zoom)
   const [box, setBox] = useState({ top: 0, width: 0, docH: 0 })
   const [live, setLive] = useState<Stroke | null>(null)
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null)
@@ -197,13 +199,18 @@ export function PageInkLayer({ ink, docRef }: { ink: PageInkState; docRef: React
     const doc = docRef.current
     const sheet = doc?.parentElement
     if (!doc || !sheet) return
-    const measure = () => setBox({ top: doc.offsetTop, width: sheet.clientWidth, docH: doc.offsetHeight })
+    // Measured on screen and turned into page units, so the layer lines up at any zoom.
+    const measure = () => {
+      const d = doc.getBoundingClientRect()
+      const sh = sheet.getBoundingClientRect()
+      setBox({ top: (d.top - sh.top - sheet.clientTop + sheet.scrollTop) / z, width: sheet.clientWidth / z, docH: d.height / z })
+    }
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(doc)
     ro.observe(sheet)
     return () => ro.disconnect()
-  }, [docRef])
+  }, [docRef, z])
 
   // Make room below the text for ink, and more while drawing so you can keep going down.
   let lowest = 0
@@ -260,7 +267,7 @@ export function PageInkLayer({ ink, docRef }: { ink: PageInkState; docRef: React
   const cx = box.width / 2
   const toPage = (e: { clientX: number; clientY: number }) => {
     const r = svgRef.current!.getBoundingClientRect()
-    return { x: r1(e.clientX - r.left - cx), y: r1(e.clientY - r.top) }
+    return { x: r1((e.clientX - r.left) / z - cx), y: r1((e.clientY - r.top) / z) }
   }
 
   const strokeAt = (x: number, y: number, list: Stroke[]) => {
