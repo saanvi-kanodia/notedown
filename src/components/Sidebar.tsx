@@ -37,7 +37,6 @@ export function Sidebar({ tree }: { tree: Tree | undefined }) {
       <a className="nav-link" href="#/trash" aria-current={route.name === 'trash' ? 'page' : undefined}>
         <Trash2 size={16} aria-hidden />
         Trash
-        {!!tree?.trashed.length && <span className="count">{tree.trashed.length}</span>}
       </a>
       <a className="nav-link" href="#/settings" aria-current={route.name === 'settings' ? 'page' : undefined}>
         <Settings size={16} aria-hidden />
