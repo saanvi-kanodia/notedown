@@ -62,7 +62,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
         }),
         TaskList,
         TaskItem.configure({ nested: true }),
-        Highlight.configure({ multicolor: false }),
+        Highlight.configure({ multicolor: true }),
         TextStyle,
         Color,
         TextAlign.configure({ types: ['heading', 'paragraph'] }),
@@ -158,7 +158,23 @@ const textColors = [
   { label: 'Purple', value: '#7A4CC2' },
 ]
 
+/** Highlight colours are theme tokens, so a page reads well in every theme. */
+const highlightColors = [
+  { label: 'Yellow', value: 'var(--hl-yellow)' },
+  { label: 'Green', value: 'var(--hl-green)' },
+  { label: 'Blue', value: 'var(--hl-blue)' },
+  { label: 'Pink', value: 'var(--hl-pink)' },
+  { label: 'Purple', value: 'var(--hl-purple)' },
+  { label: 'Orange', value: 'var(--hl-orange)' },
+]
+
+function lastHighlight() {
+  const v = localStorage.getItem('nd-hl')
+  return highlightColors.find((h) => h.value === v) ?? highlightColors[0]
+}
+
 function Toolbar({ editor }: { editor: TEditor }) {
+  const [hl, setHl] = useState(lastHighlight)
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -168,6 +184,7 @@ function Toolbar({ editor }: { editor: TEditor }) {
       underline: e.isActive('underline'),
       strike: e.isActive('strike'),
       highlight: e.isActive('highlight'),
+      highlightColor: (e.getAttributes('highlight').color as string | undefined) ?? null,
       link: e.isActive('link'),
       bullet: e.isActive('bulletList'),
       ordered: e.isActive('orderedList'),
@@ -189,6 +206,14 @@ function Toolbar({ editor }: { editor: TEditor }) {
     if (url === null) return
     if (!url.trim() || url.trim() === 'https://') c().extendMarkRange('link').unsetLink().run()
     else c().extendMarkRange('link').setLink({ href: url.trim() }).run()
+  }
+
+  const applyHighlight = (h: (typeof highlightColors)[number]) => {
+    localStorage.setItem('nd-hl', h.value)
+    setHl(h)
+    // Same colour again takes it off; another colour replaces it.
+    if (s.highlight && (s.highlightColor ?? highlightColors[0].value) === h.value) c().unsetHighlight().run()
+    else c().setHighlight({ color: h.value }).run()
   }
 
   const AlignIcon = s.align === 'center' ? AlignCenter : s.align === 'right' ? AlignRight : AlignLeft
@@ -257,9 +282,38 @@ function Toolbar({ editor }: { editor: TEditor }) {
           <i />
         </span>
       </button>
-      <button className="tb" aria-label="Highlight" title="Highlight  ⇧⌘H" aria-pressed={s.highlight} onClick={() => c().toggleHighlight().run()}>
-        <Highlighter size={16} aria-hidden />
-      </button>
+      <span className="split">
+        <button className="tb" aria-label={`Highlight ${hl.label.toLowerCase()}`} title={`Highlight ${hl.label.toLowerCase()}`} aria-pressed={s.highlight} onClick={() => applyHighlight(hl)}>
+          <span className="color-a">
+            <Highlighter size={15} aria-hidden />
+            <i style={{ background: hl.value }} />
+          </span>
+        </button>
+        <button
+          className="tb caret"
+          aria-label="Highlight colour"
+          title="Highlight colour"
+          aria-haspopup="menu"
+          onClick={(e) =>
+            openMenu(e, [
+              ...highlightColors.map((h) => ({
+                label: h.label,
+                icon: <span className="hl-swatch" style={{ background: h.value }} />,
+                checked: s.highlight && (s.highlightColor ?? highlightColors[0].value) === h.value,
+                run: () => {
+                  localStorage.setItem('nd-hl', h.value)
+                  setHl(h)
+                  c().setHighlight({ color: h.value }).run()
+                },
+              })),
+              'sep' as const,
+              { label: 'No highlight', icon: <span className="hl-swatch none" />, run: () => c().unsetHighlight().run() },
+            ])
+          }
+        >
+          <ChevronDown size={12} aria-hidden />
+        </button>
+      </span>
       <span className="sep" aria-hidden />
       <button className="tb" aria-label="Link" title="Link  ⌘K in text" aria-pressed={s.link} onClick={setLink}>
         <Link2 size={16} aria-hidden />
