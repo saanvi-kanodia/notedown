@@ -34,13 +34,15 @@ interface Props {
   onState: (s: SaveState) => void
   editorRef: React.RefObject<TEditor | null>
   title: React.ReactNode
+  /** Shown above the toolbar; both stay pinned to the top while the page scrolls. */
+  header?: React.ReactNode
 }
 
 const EDITOR_PROPS = { attributes: { 'aria-label': 'Page content', spellcheck: 'true' } }
 
 const countWords = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0)
 
-export function PageEditor({ pageId, content, onSave, onState, editorRef, title }: Props) {
+export function PageEditor({ pageId, content, onSave, onState, editorRef, title, header }: Props) {
   const timer = useRef<number | undefined>(undefined)
   const pending = useRef<null | (() => Promise<void>)>(null)
 
@@ -125,7 +127,10 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title 
 
   return (
     <>
-      <Toolbar editor={editor} />
+      <div className="sticky-head">
+        {header}
+        <Toolbar editor={editor} />
+      </div>
       <div className="doc">
         {title}
         <EditorContent editor={editor} />

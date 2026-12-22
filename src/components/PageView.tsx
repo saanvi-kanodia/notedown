@@ -56,37 +56,39 @@ function LoadedPage({ node, tree, content }: { node: TreeNode; tree: Tree; conte
   const minutes = Math.max(1, Math.round(save.words / 220))
   return (
     <article className="sheet" aria-label={node.title || 'Untitled'}>
-      <div className="page-top">
-        <nav className="crumbs" aria-label="Breadcrumb">
-          {path.map((p) => (
-            <span key={p.id} style={{ display: 'contents' }}>
-              {p.kind === 'page' ? <a href={`#/page/${p.id}`}>{p.title || 'Untitled'}</a> : <span>{p.title}</span>}
-              <span aria-hidden>/</span>
-            </span>
-          ))}
-          <span className="here" aria-current="page">
-            {node.title || 'Untitled'}
-          </span>
-        </nav>
-        <span className="edited">
-          Edited {when(save.at ?? node.updatedAt)}
-        </span>
-        <button className="tb" aria-label="More" aria-haspopup="menu" onClick={(e) => setMenuAt(menuAt ? null : e.currentTarget)}>
-          <MoreHorizontal size={16} aria-hidden />
-        </button>
-        {menuAt && (
-          <Menu
-            anchor={menuAt}
-            onClose={() => setMenuAt(null)}
-            items={[
-              { label: 'New subpage', icon: <FilePlus2 size={15} aria-hidden />, run: () => void newChild(node) },
-              'sep',
-              { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, node.id) },
-            ]}
-          />
-        )}
-      </div>
       <PageEditor
+        header={
+        <div className="page-top">
+          <nav className="crumbs" aria-label="Breadcrumb">
+            {path.map((p) => (
+              <span key={p.id} style={{ display: 'contents' }}>
+                {p.kind === 'page' ? <a href={`#/page/${p.id}`}>{p.title || 'Untitled'}</a> : <span>{p.title}</span>}
+                <span aria-hidden>/</span>
+              </span>
+            ))}
+            <span className="here" aria-current="page">
+              {node.title || 'Untitled'}
+            </span>
+          </nav>
+          <span className="edited">
+            Edited {when(save.at ?? node.updatedAt)}
+          </span>
+          <button className="tb" aria-label="More" aria-haspopup="menu" onClick={(e) => setMenuAt(menuAt ? null : e.currentTarget)}>
+            <MoreHorizontal size={16} aria-hidden />
+          </button>
+          {menuAt && (
+            <Menu
+              anchor={menuAt}
+              onClose={() => setMenuAt(null)}
+              items={[
+                { label: 'New subpage', icon: <FilePlus2 size={15} aria-hidden />, run: () => void newChild(node) },
+                'sep',
+                { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, node.id) },
+              ]}
+            />
+          )}
+        </div>
+        }
         pageId={node.id}
         content={content}
         onSave={onSave}

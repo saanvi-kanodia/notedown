@@ -263,12 +263,13 @@ export function SettingsView() {
                       className="pick"
                       role="radio"
                       aria-checked={active?.id === b.id}
+                      aria-label={b.title}
+                      title={b.title}
                       onClick={() => void setBackdrop(theme.id, b.id, prefs.backdrop)}
                     >
                       <span className="thumb">
                         <img src={backdropThumb(b.id)} alt="" style={{ objectPosition: b.position }} />
                       </span>
-                      <span className="cap-note">{b.title}</span>
                     </button>
                   ))}
                   {customUrl ? (
@@ -276,21 +277,20 @@ export function SettingsView() {
                       className="pick"
                       role="radio"
                       aria-checked={active?.id === 'custom'}
+                      aria-label="Your photo"
                       onClick={() => void setBackdrop(theme.id, 'custom', prefs.backdrop)}
                     >
                       <span className="thumb">
                         <img src={customUrl} alt="" />
                       </span>
-                      <span className="cap-note">Your photo</span>
                     </button>
                   ) : null}
-                  <button className="pick" onClick={() => fileRef.current?.click()}>
+                  <button className="pick" aria-label={customUrl ? 'Replace your photo' : 'Use your own photo'} title={customUrl ? 'Replace your photo' : 'Use your own photo'} onClick={() => fileRef.current?.click()}>
                     <span className="thumb">
                       <span className="upload-tile">
                         <Upload size={20} aria-hidden />
                       </span>
                     </span>
-                    <span className="cap-note">{customUrl ? 'Replace your photo' : 'Your own photo'}</span>
                   </button>
                 </div>
                 <input
@@ -339,7 +339,7 @@ export function SettingsView() {
 
             <h2>Storage</h2>
             <p className="muted">
-              Everything is saved in this browser on this Mac. {pageCount ?? 0} pages so far.
+              Everything is saved in this browser on this Mac. {pageCount ?? 0} {pageCount === 1 ? "page" : "pages"} so far.
             </p>
           </div>
         </div>
