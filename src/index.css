@@ -458,13 +458,13 @@ svg.lucide { flex: none; }
   background-size: 22px 22px;
 }
 .sheet[data-paper='lined'] { background-image: linear-gradient(transparent 25px, var(--paper-line) 25px); background-size: 100% 26px; }
-/* Home is a place to glance at, so its panel lets more of the photo through; its cards keep the text readable. */
-:root[data-theme='forest'] .sheet.home, :root[data-theme='mountain'] .sheet.home {
+/* Home and Quick notes are places to glance at, so their panels let more of the photo through; their cards keep the text readable. */
+:root:is([data-theme='forest'], [data-theme='mountain']) .sheet:is(.home, .board) {
   background: rgb(255 255 255 / 0.2); backdrop-filter: blur(10px) saturate(1.3) brightness(1.06);
 }
-:root:is([data-theme='space'], [data-theme='ocean']) .sheet.home { background: rgb(8 9 12 / 0.5); backdrop-filter: blur(8px); }
-:root:is([data-theme='forest'], [data-theme='mountain'], [data-theme='ocean'], [data-theme='space']) .sheet.home .ghost { background: var(--card-bg); box-shadow: inset 0 0 0 1px var(--line); }
-:root:is([data-theme='forest'], [data-theme='mountain'], [data-theme='ocean'], [data-theme='space']) .sheet.home .ghost:hover { background: var(--card-hover); }
+:root:is([data-theme='space'], [data-theme='ocean']) .sheet:is(.home, .board) { background: rgb(8 9 12 / 0.5); backdrop-filter: blur(8px); }
+:root:is([data-theme='forest'], [data-theme='mountain'], [data-theme='ocean'], [data-theme='space']) .sheet:is(.home, .board) .ghost { background: var(--card-bg); box-shadow: inset 0 0 0 1px var(--line); }
+:root:is([data-theme='forest'], [data-theme='mountain'], [data-theme='ocean'], [data-theme='space']) .sheet:is(.home, .board) .ghost:hover { background: var(--card-hover); }
 .sheet > * { box-sizing: border-box; width: 100%; max-width: var(--col); margin-inline: auto; }
 .sheet > .page-foot { max-width: none; }
 :root[data-theme='white'] .sheet > .page-foot, :root:not([data-theme]) .sheet > .page-foot { max-width: var(--col); }
