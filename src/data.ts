@@ -42,13 +42,13 @@ export interface Prefs {
   customBackdrop: string | null
 }
 
-const DEFAULT_PREFS: Prefs = { theme: 'white', font: 'sans', backdrop: {}, customBackdrop: null }
+const DEFAULT_PREFS: Prefs = { theme: 'forest', font: 'sans', backdrop: {}, customBackdrop: null }
 
 export function usePrefs(): Prefs {
   const rows = useLiveQuery(() => db.settings.where('key').anyOf('theme', 'font', 'backdrop').toArray(), [])
   const p = { ...DEFAULT_PREFS }
   for (const r of rows ?? []) (p as Record<string, unknown>)[r.key] = r.value
-  if (!rows) p.theme = (localStorage.getItem('nd-theme') as ThemeId) ?? 'white'
+  if (!rows) p.theme = (localStorage.getItem('nd-theme') as ThemeId) ?? 'forest'
   return p
 }
 

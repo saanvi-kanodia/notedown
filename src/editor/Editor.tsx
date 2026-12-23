@@ -339,7 +339,7 @@ function Toolbar({ editor }: { editor: TEditor }) {
             e,
             // White on the White theme and black on Space would vanish, so those two are left out there.
             textColors.filter((t) => {
-              const th = document.documentElement.dataset.theme ?? 'white'
+              const th = document.documentElement.dataset.theme ?? 'forest'
               return !(t.label === 'White' && th === 'white') && !(t.label === 'Black' && (th === 'space' || th === 'ocean'))
             }).map((t) => ({
               label: t.label,

@@ -16,8 +16,18 @@ export interface Theme {
 }
 
 export const THEMES: Theme[] = [
-  { id: 'white', name: 'White', note: 'Plain and bright', backdrops: [] },
   {
+    id: 'forest',
+    name: 'Forest',
+    note: 'Real photos of misty forests',
+    backdrops: [
+      { id: 'forest-mist-pines', title: 'Mist over pines', credit: 'Photo: Patrick Fore, CC0', position: '20% 60%' },
+      { id: 'forest-fog-slope', title: 'Fog on the slope', credit: 'Dolomites. Photo: Vadim Sherbakov, CC0' },
+      { id: 'forest-treeline', title: 'Treeline in fog', credit: 'Photo: Milo McDowell, CC0', position: 'center bottom' },
+      { id: 'forest-white-sky', title: 'Pines under a white sky', credit: 'Mount Tamalpais. Photo: Emanuel Hahn, CC0', position: 'right bottom' },
+      { id: 'forest-sunrise', title: 'Sun through the trees', credit: 'Photo: Peter Heeling, CC0' },
+    ],
+  },  {
     id: 'space',
     name: 'Space',
     note: 'Your photos and NASA’s',
@@ -31,18 +41,7 @@ export const THEMES: Theme[] = [
       { id: 'space-farside', title: 'Earth from the far side', credit: 'Earth from beyond the Moon, Artemis II. Image: NASA' },
     ],
   },
-  {
-    id: 'forest',
-    name: 'Forest',
-    note: 'Real photos of misty forests',
-    backdrops: [
-      { id: 'forest-mist-pines', title: 'Mist over pines', credit: 'Photo: Patrick Fore, CC0', position: '20% 60%' },
-      { id: 'forest-fog-slope', title: 'Fog on the slope', credit: 'Dolomites. Photo: Vadim Sherbakov, CC0' },
-      { id: 'forest-treeline', title: 'Treeline in fog', credit: 'Photo: Milo McDowell, CC0', position: 'center bottom' },
-      { id: 'forest-white-sky', title: 'Pines under a white sky', credit: 'Mount Tamalpais. Photo: Emanuel Hahn, CC0', position: 'right bottom' },
-      { id: 'forest-sunrise', title: 'Sun through the trees', credit: 'Photo: Peter Heeling, CC0' },
-    ],
-  },
+
   {
     id: 'mountain',
     name: 'Mountain',
@@ -69,6 +68,7 @@ export const THEMES: Theme[] = [
       { id: 'ocean-long-exposure', title: 'Slow water at dusk', credit: 'Haleiwa, Hawaii. Photo: Jeremy Bishop, CC0' },
     ],
   },
+  { id: 'white', name: 'White', note: 'Plain and bright', backdrops: [] },
 ]
 
 export const themeById = (id: string) => THEMES.find((t) => t.id === id) ?? THEMES[0]
