@@ -668,7 +668,9 @@ svg.lucide { flex: none; }
 .ProseMirror ul[data-type='taskList'] li > label { flex: none; margin-top: 4px; user-select: none; }
 .ProseMirror ul[data-type='taskList'] li > label input { width: 16px; height: 16px; margin: 0; accent-color: var(--check); cursor: pointer; }
 .ProseMirror ul[data-type='taskList'] li > div { flex: 1; min-width: 0; }
-.ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div { color: var(--muted); text-decoration: line-through; }
+/* A ticked item fades as a whole, so it reads as done whatever colour its text is; the line takes each word's own colour. */
+.ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div { color: var(--muted); text-decoration: line-through; opacity: 0.6; }
+.ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div [style*='color'] { text-decoration: line-through; }
 .ProseMirror .callout { display: flex; gap: 10px; padding: 10px 14px; border-radius: 8px; background: var(--callout); }
 .ProseMirror .callout::before {
   content: ''; flex: none; width: 18px; height: 18px; margin-top: 3px; background: var(--muted);
