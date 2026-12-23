@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, FileText, Folder, Notebook, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
+import { Check, Download, FileText, Folder, Notebook, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
+import { exportBackup, importBackup } from '../backup'
 import { useRef, useState } from 'react'
 import { deleteForever, newPage } from '../actions'
 import { db, emptyTrash, pathOf, restoreNode, type TreeNode } from '../db'
@@ -291,6 +292,7 @@ export function SettingsView() {
   const active = currentBackdrop(prefs)
   const customUrl = useCustomBackdropUrl()
   const fileRef = useRef<HTMLInputElement>(null)
+  const backupRef = useRef<HTMLInputElement>(null)
   const pageCount = useLiveQuery(() => db.nodes.where('kind').equals('page').count(), [])
   const noteCount = useLiveQuery(() => db.notes.count(), [])
 
@@ -421,6 +423,32 @@ export function SettingsView() {
             <p className="muted">
               Everything is saved in this browser on this Mac: {plural(pageCount ?? 0, 'page')} and {plural(noteCount ?? 0, 'quick note')} so far.
             </p>
+
+            <h2>Backup</h2>
+            <p className="muted">
+              Each web address keeps its own notes. To move them, export here and import the file on the other one. Import replaces what is there.
+            </p>
+            <div className="backup-row">
+              <button className="ghost" onClick={() => void exportBackup()}>
+                <Download size={16} aria-hidden />
+                Export backup
+              </button>
+              <button className="ghost" onClick={() => backupRef.current?.click()}>
+                <Upload size={16} aria-hidden />
+                Import backup
+              </button>
+              <input
+                ref={backupRef}
+                type="file"
+                accept="application/json,.json"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  if (f) void importBackup(f)
+                  e.target.value = ''
+                }}
+              />
+            </div>
           </div>
         </div>
       </div>
