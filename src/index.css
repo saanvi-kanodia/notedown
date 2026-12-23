@@ -668,9 +668,8 @@ svg.lucide { flex: none; }
 .ProseMirror ul[data-type='taskList'] li > label { flex: none; margin-top: 4px; user-select: none; }
 .ProseMirror ul[data-type='taskList'] li > label input { width: 16px; height: 16px; margin: 0; accent-color: var(--check); cursor: pointer; }
 .ProseMirror ul[data-type='taskList'] li > div { flex: 1; min-width: 0; }
-/* A ticked item fades as a whole, so it reads as done whatever colour its text is; the line takes each word's own colour. */
-.ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div { color: var(--muted); text-decoration: line-through; opacity: 0.6; }
-.ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div [style*='color'] { text-decoration: line-through; }
+/* A ticked item fades as a whole, so it reads as done whatever colour its text is; no line through it. */
+.ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div { color: var(--muted); opacity: 0.6; }
 .ProseMirror .callout { display: flex; gap: 10px; padding: 10px 14px; border-radius: 8px; background: var(--callout); }
 .ProseMirror .callout::before {
   content: ''; flex: none; width: 18px; height: 18px; margin-top: 3px; background: var(--muted);
@@ -903,7 +902,7 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .cl-row { display: flex; align-items: center; gap: 10px; min-height: 32px; }
 .cl-row input[type='checkbox'] { margin: 0; }
 .cl-text, .cl-input { flex: 1; min-width: 0; height: 30px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 15px; }
-.cl-row.done .cl-text { color: var(--ink-soft); text-decoration: line-through; }
+.cl-row.done .cl-text { color: var(--ink-soft); opacity: 0.6; }
 .cl-del { opacity: 0; }
 .cl-row:hover .cl-del, .cl-row:focus-within .cl-del { opacity: 1; }
 .cl-add { color: var(--muted); }
