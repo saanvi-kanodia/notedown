@@ -1,5 +1,5 @@
 import { createNode, db, purgeNode, restoreNode, sectionOf, trashNode, type TreeNode } from './db'
-import { go, useUI } from './store'
+import { go, goExact, openPages, useUI } from './store'
 
 /** New page in the section you are in, else the first section; makes one if there is none. */
 export async function newPage(currentPageId?: string) {
@@ -55,16 +55,20 @@ export function moveToTrash(node: TreeNode, currentPageId?: string) {
   const label = node.title || 'Untitled'
   const run = async () => {
     await trashNode(node.id)
-    if (currentPageId) {
+    // Pages you have open that went with it close; in split view the other page stays.
+    const open = openPages()
+    if (currentPageId && !open.includes(currentPageId)) open.push(currentPageId)
+    if (open.length) {
       const all = await db.nodes.toArray()
       const byId = new Map(all.map((n) => [n.id, n]))
-      let cur = byId.get(currentPageId)
-      while (cur) {
-        if (cur.id === node.id) {
-          go('/')
-          break
-        }
-        cur = cur.parentId ? byId.get(cur.parentId) : undefined
+      const inside = (id: string) => {
+        for (let cur = byId.get(id); cur; cur = cur.parentId ? byId.get(cur.parentId) : undefined) if (cur.id === node.id) return true
+        return false
+      }
+      const left = open.filter((id) => !inside(id))
+      if (left.length < open.length) {
+        if (left.length) goExact(`/page/${left[0]}`)
+        else go('/')
       }
     }
     ui.showToast({ text: `Moved “${label}” to the trash`, action: { label: 'Undo', run: () => void restoreNode(node.id) } })

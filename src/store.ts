@@ -60,6 +60,12 @@ window.addEventListener('hashchange', () => {
   lastHash = window.location.hash
 })
 
+/** The pages open now: one, or two in split view. */
+export function openPages(): string[] {
+  const r = parse(window.location.hash)
+  return r.name !== 'page' ? [] : r.split ? [r.id, r.split] : [r.id]
+}
+
 /** Opens a page beside the one that is open. */
 export function openBeside(id: string) {
   const r = parse(window.location.hash)

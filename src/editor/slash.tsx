@@ -145,6 +145,11 @@ const SlashList = forwardRef<ListHandle, SuggestionProps<SlashItem>>(function Sl
   )
 })
 
+function match(items: SlashItem[], query: string) {
+  const q = query.toLowerCase().trim()
+  return items.filter((it) => !q || it.title.toLowerCase().includes(q) || it.keywords.includes(q))
+}
+
 export const SlashCommand = Extension.create<{ pageId: string }>({
   name: 'slashCommand',
   addOptions() {
@@ -157,14 +162,16 @@ export const SlashCommand = Extension.create<{ pageId: string }>({
         editor: this.editor,
         char: '/',
         decorationClass: 'slash-query',
+        // "/heading 1" and "/drawing box" can be typed out; once the words match no block, it is just text.
+        allowSpaces: true,
         allow: ({ state, range }) => {
           const $from = state.doc.resolve(range.from)
-          return !$from.parent.type.spec.code
+          if ($from.parent.type.spec.code) return false
+          const query = state.doc.textBetween(range.from + 1, range.to, ' ')
+          if (!query.includes(' ')) return true
+          return !query.startsWith(' ') && match(items, query).length > 0
         },
-        items: ({ query }) => {
-          const q = query.toLowerCase().trim()
-          return items.filter((it) => !q || it.title.toLowerCase().includes(q) || it.keywords.includes(q))
-        },
+        items: ({ query }) => match(items, query),
         command: ({ editor, range, props }) => props.run(editor, range),
         render: () => {
           let renderer: ReactRenderer<ListHandle, SuggestionProps<SlashItem>> | null = null

@@ -40,6 +40,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
+      if (e.defaultPrevented) return
       if (mod && e.key.toLowerCase() === 'k' && !e.shiftKey) {
         // Inside the editor ⌘K with text selected adds a link; elsewhere it opens search.
         const inEditor = (e.target as HTMLElement)?.closest?.('.ProseMirror')

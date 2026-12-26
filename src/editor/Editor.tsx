@@ -7,7 +7,7 @@ import { TableKit } from '@tiptap/extension-table'
 import { TextAlign } from '@tiptap/extension-text-align'
 import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style'
 import { Placeholder } from '@tiptap/extensions'
-import { EditorContent, useEditor, useEditorState, type Editor as TEditor, type JSONContent } from '@tiptap/react'
+import { EditorContent, Extension, useEditor, useEditorState, type Editor as TEditor, type JSONContent } from '@tiptap/react'
 import { StarterKit } from '@tiptap/starter-kit'
 import { common, createLowlight } from 'lowlight'
 import {
@@ -45,6 +45,30 @@ interface Props {
 }
 
 // The pinned header covers the top of the page, so scrolling to a match leaves room for it.
+/** Asks for a link address for the selected words; an empty answer takes the link off. */
+function promptLink(editor: TEditor) {
+  const prev = editor.getAttributes('link').href as string | undefined
+  const url = window.prompt('Link address', prev ?? 'https://')
+  if (url === null) return
+  const c = editor.chain().focus().extendMarkRange('link')
+  if (!url.trim() || url.trim() === 'https://') c.unsetLink().run()
+  else c.setLink({ href: url.trim() }).run()
+}
+
+/** ⌘K on selected words (or inside a link) adds or changes the link; elsewhere it opens search. */
+const LinkKey = Extension.create({
+  name: 'linkKey',
+  addKeyboardShortcuts() {
+    return {
+      'Mod-k': ({ editor }) => {
+        if (editor.state.selection.empty && !editor.isActive('link')) return false
+        promptLink(editor as TEditor)
+        return true
+      },
+    }
+  },
+})
+
 const EDITOR_PROPS = {
   attributes: { 'aria-label': 'Page content', spellcheck: 'true' },
   scrollMargin: { top: 200, bottom: 80, left: 0, right: 0 },
@@ -111,6 +135,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
         PageLink,
         Drawing,
         FindReplace,
+        LinkKey,
         SlashCommand.configure({ pageId }),
         FileHandler.configure({
           allowedMimeTypes: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'],
@@ -337,13 +362,7 @@ function Toolbar({ editor, pageId }: { editor: TEditor; pageId: string }) {
     if (next) setSize(next)
   }
 
-  const setLink = () => {
-    const prev = editor.getAttributes('link').href as string | undefined
-    const url = window.prompt('Link address', prev ?? 'https://')
-    if (url === null) return
-    if (!url.trim() || url.trim() === 'https://') c().extendMarkRange('link').unsetLink().run()
-    else c().extendMarkRange('link').setLink({ href: url.trim() }).run()
-  }
+  const setLink = () => promptLink(editor)
 
   const applyHighlight = (h: (typeof highlightColors)[number]) => {
     localStorage.setItem('nd-hl', h.value)
