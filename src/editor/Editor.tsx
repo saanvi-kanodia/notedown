@@ -20,6 +20,7 @@ import { FindBar, FindReplace, useFind } from './find'
 import { InkTools, PageInkLayer, useInkMode, usePageInk } from './pageink'
 import { CodeBlock } from './codeblock'
 import { PageImage } from './image'
+import { LinkOpen } from './linkopen'
 import { addSticky, StickyLayer } from './stickies'
 import { Callout, imageToDataUrl, PageLink } from './nodes'
 import { pickImage, SlashCommand } from './slash'
@@ -134,6 +135,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
         Drawing,
         FindReplace,
         LinkKey,
+        LinkOpen,
         SlashCommand.configure({ pageId }),
         FileHandler.configure({
           allowedMimeTypes: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'],
