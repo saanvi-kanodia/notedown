@@ -110,6 +110,9 @@ interface UI {
   /** Asks the Quick notes board to open its composer, as text or as a checklist. */
   compose: 'text' | 'checklist' | null
   setCompose: (kind: 'text' | 'checklist' | null) => void
+  /** Pages show the background through frosted glass; off makes them solid. Kept on this device. */
+  glass: boolean
+  setGlass: (on: boolean) => void
   /** In split view, the page you last clicked or typed in. */
   activePage: string | null
   setActivePage: (id: string | null) => void
@@ -161,6 +164,13 @@ export const useUI = create<UI>((set, get) => ({
   setOpenNote: (id) => set({ openNote: id }),
   compose: null,
   setCompose: (kind) => set({ compose: kind }),
+  glass: localStorage.getItem('nd-glass') !== 'off',
+  setGlass: (on) => {
+    localStorage.setItem('nd-glass', on ? 'on' : 'off')
+    if (on) delete document.documentElement.dataset.glass
+    else document.documentElement.dataset.glass = 'off'
+    set({ glass: on })
+  },
   activePage: null,
   setActivePage: (id) => get().activePage !== id && set({ activePage: id }),
   besideOpen: false,

@@ -1,6 +1,6 @@
 import type { Editor, JSONContent } from '@tiptap/react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlignJustify, Check, Columns2, FilePlus2, Grid3x3, Grip, MoreHorizontal, Square, Trash2, X } from 'lucide-react'
+import { AlignJustify, Blend, Check, Columns2, FilePlus2, Grid3x3, Grip, MoreHorizontal, Square, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { moveToTrash, newChild } from '../actions'
 import { db, pathOf, renameNode, type Paper, type TreeNode } from '../db'
@@ -49,6 +49,22 @@ export function PageView({ id, tree, other }: Props) {
   }
   if (!loaded || loaded.id !== id) return <div className="sheet" aria-busy="true" />
   return <LoadedPage key={id} node={node} tree={tree} content={doc?.content ?? null} other={other} />
+}
+
+/** Glass on: the background shows through the page. Off: the page is solid, for reading and writing without it. */
+function GlassToggle() {
+  const glass = useUI((s) => s.glass)
+  return (
+    <button
+      className="tb paper-btn glass-btn"
+      aria-label={glass ? 'Pages are glass. Make them solid' : 'Pages are solid. Make them glass'}
+      title={glass ? 'Make pages solid' : 'Let the background show through pages'}
+      onClick={() => useUI.getState().setGlass(!glass)}
+    >
+      {glass ? <Blend size={15} aria-hidden /> : <Square size={15} aria-hidden />}
+      {glass ? 'Glass' : 'Solid'}
+    </button>
+  )
 }
 
 /** Closes this side of a split, leaving the other page on its own. */
@@ -134,6 +150,7 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
               }))}
             />
           )}
+          <GlassToggle />
           <button className="tb" aria-label="More" aria-haspopup="menu" onClick={(e) => setMenuAt(menuAt ? null : e.currentTarget)}>
             <MoreHorizontal size={16} aria-hidden />
           </button>

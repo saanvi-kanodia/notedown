@@ -465,6 +465,12 @@ svg.lucide { flex: none; }
 /* White has no panel: the sheet fills the window and its parts keep to one centred column. */
 :root[data-theme='white'] .sheet, :root:not([data-theme]) .sheet { border: 0; }
 .paper-btn { height: 28px; padding: 0 8px; font-size: 13px; color: var(--ink-soft); }
+/* Glass off: page panels turn solid; Home and Quick notes keep their glass. White has no glass, so no switch. */
+:root[data-theme='forest'], :root[data-theme='mountain'] { --page-solid: #f4f6f3; }
+:root[data-theme='mountain'] { --page-solid: #f3f6f9; }
+:root:is([data-theme='space'], [data-theme='ocean']) { --page-solid: #0d0e12; }
+:root[data-glass='off'] .sheet[data-page] { --sheet-bg: var(--page-solid, var(--sheet-bg)); --head-bg: var(--page-solid, var(--head-bg)); backdrop-filter: none; }
+:root[data-theme='white'] .glass-btn, :root:not([data-theme]) .glass-btn { display: none; }
 /* Paper behind a page: it scrolls with the text, and the sticky header covers it. */
 .sheet[data-paper] { background-attachment: local; }
 .sheet[data-paper='dotted'] { background-image: radial-gradient(circle, var(--paper-dot) 1.2px, transparent 1.5px); background-size: 22px 22px; background-position: 11px 11px; }
