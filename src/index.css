@@ -240,6 +240,13 @@
   --preview-paper: #26292f;
   --preview-ink: #e8e8ea;
   --preview-muted: rgb(255 255 255 / 0.58);
+  --glass-rgb: 16 24 32;
+  --glass-alpha: calc(0.4 + var(--frost, 0.6) * 0.46);
+  --glass-border: rgb(255 255 255 / 0.16);
+  --glass-sheen: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 10px 36px rgb(0 0 0 / 0.34);
+  --glass-card: rgb(255 255 255 / 0.06);
+  --glass-card-hover: rgb(255 255 255 / 0.1);
+  --glass-well: rgb(255 255 255 / 0.05);
   color-scheme: dark;
 }
 
@@ -258,6 +265,13 @@
   --pop-bg: #131519;
   --preview-well: #111316;
   --preview-paper: #191c22;
+  --glass-rgb: 9 11 14;
+  --glass-alpha: calc(0.42 + var(--frost, 0.6) * 0.46);
+  --glass-border: rgb(255 255 255 / 0.14);
+  --glass-sheen: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 10px 36px rgb(0 0 0 / 0.42);
+  --glass-card: rgb(255 255 255 / 0.055);
+  --glass-card-hover: rgb(255 255 255 / 0.095);
+  --glass-well: rgb(255 255 255 / 0.045);
 }
 
 /* Forest and Mountain: solid tinted light surfaces; subtle wallpaper only behind sidebar under solid overlay */
@@ -289,6 +303,13 @@
   --preview-paper: #ffffff;
   --preview-ink: var(--ink);
   --preview-muted: var(--muted);
+  --glass-rgb: 244 247 244;
+  --glass-alpha: calc(0.42 + var(--frost, 0.6) * 0.44);
+  --glass-border: rgb(255 255 255 / 0.58);
+  --glass-sheen: inset 0 1px 0 rgb(255 255 255 / 0.72), 0 8px 32px rgb(0 0 0 / 0.14);
+  --glass-card: rgb(255 255 255 / 0.62);
+  --glass-card-hover: rgb(255 255 255 / 0.8);
+  --glass-well: rgb(232 238 231 / 0.56);
 }
 
 :root[data-theme='forest'] {
@@ -352,6 +373,8 @@
   --pop-bg: #ffffff;
   --pop-line: rgb(26 37 51 / 0.14);
   --focus: #1a2533;
+  --glass-rgb: 244 247 251;
+  --glass-well: rgb(231 236 242 / 0.56);
 }
 
 
@@ -417,6 +440,25 @@ svg.lucide { flex: none; }
   }
   .app.has-photo:not(.full) > .col {
     border-color: rgb(255 255 255 / 0.14);
+  }
+  /* Frosted glass pane on photo themes (enabled by default; toggleable to solid via Glass button or Settings). */
+  :root:not([data-glass='off']) .app.has-photo:not(.full) > .col {
+    background: rgb(var(--glass-rgb) / var(--glass-alpha));
+    backdrop-filter: blur(calc(8px + var(--frost, 0.6) * 36px)) saturate(calc(1.2 + var(--frost, 0.6) * 0.45));
+    -webkit-backdrop-filter: blur(calc(8px + var(--frost, 0.6) * 36px)) saturate(calc(1.2 + var(--frost, 0.6) * 0.45));
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-sheen);
+    --card-bg: var(--glass-card);
+    --card-hover: var(--glass-card-hover);
+    --preview-well: var(--glass-well);
+  }
+  :root:not([data-glass='off']) .app.has-photo:not(.full) .sheet > .sticky-head {
+    background: transparent;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  :root:not([data-glass='off']) .app.has-photo:not(.full) .sheet > .page-foot {
+    background: transparent;
   }
   .app:not(.full) .main.two-up > .sheet { height: calc(100dvh - 22px); }
   .app:not(.full) .main.two-up > .view-ctl-wrap { bottom: 10px; right: 10px; }
@@ -554,8 +596,9 @@ svg.lucide { flex: none; }
   backdrop-filter: none; box-shadow: none; overflow: visible;
 }
 .paper-btn { height: 28px; padding: 0 8px; font-size: 13px; color: var(--ink-soft); }
-/* No translucent glass mode over photos. */
+/* Glass toggle only appears on themes with a background photo. */
 .glass-btn { display: none; }
+.app.has-photo .glass-btn { display: inline-flex; }
 /* Paper behind a page: scrolls with the text, and the sticky header covers it. */
 .sheet[data-paper] { background-attachment: local; }
 .sheet[data-paper='dotted'] { background-image: radial-gradient(circle, var(--paper-dot) 1.2px, transparent 1.5px); background-size: 22px 22px; background-position: 11px 11px; }
@@ -1175,6 +1218,38 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .backdrop-grid .pick { gap: 0; padding: 4px; }
 .backdrop-grid .thumb { aspect-ratio: 3 / 2; }
 .upload-tile { position: absolute; inset: 0; display: grid; place-items: center; border: 1px dashed var(--muted); border-radius: 6px; color: var(--muted); }
+.frost-ctl {
+  margin-top: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--card-bg);
+}
+.frost-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.frost-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.frost-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+.frost-sub { font-size: 12px; color: var(--muted); }
+.frost-switch {
+  position: relative; flex: none; width: 40px; height: 22px; padding: 2px; border: 0; border-radius: 999px;
+  background: var(--line-strong); transition: background 150ms ease;
+}
+.frost-switch.on { background: var(--btn); }
+.frost-knob {
+  display: block; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--bg); box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transform: translateX(0); transition: transform 150ms ease;
+}
+.frost-switch.on .frost-knob { background: var(--btn-ink); transform: translateX(18px); }
+.frost-slider-row {
+  display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ink-soft);
+  transition: opacity 150ms ease;
+}
+.frost-slider-row.off { opacity: 0.45; }
+.frost-slider-row input[type='range'] {
+  flex: 1; min-width: 0; accent-color: var(--btn); cursor: pointer;
+}
+.frost-label { flex: none; font-weight: 500; }
+.frost-val { flex: none; min-width: 36px; text-align: right; font-size: 12px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) {
+  .frost-switch, .frost-knob, .frost-slider-row { transition: none; }
+}
 .font-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(144px, 100%), 1fr)); gap: 12px; }
 .font-row .pick { height: 84px; align-items: center; justify-content: center; gap: 4px; padding: 0; }
 .font-row .ag { font-size: 28px; line-height: 1.1; }

@@ -712,6 +712,8 @@ function ThemeThumb({ theme }: { theme: Theme }) {
 
 export function SettingsView() {
   const prefs = usePrefs()
+  const glass = useUI((s) => s.glass)
+  const frost = useUI((s) => s.frost)
   const theme = THEMES.find((t) => t.id === prefs.theme) ?? THEMES[0]
   const active = currentBackdrop(prefs)
   const customUrl = useCustomBackdropUrl()
@@ -831,6 +833,38 @@ export function SettingsView() {
                     </>
                   )}
                 </p>
+
+                <div className="frost-ctl">
+                  <div className="frost-head">
+                    <div className="frost-copy">
+                      <span className="frost-title">Frosted glass</span>
+                      <span className="frost-sub">Let the backdrop softly show through the workspace</span>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={glass}
+                      aria-label="Frosted glass"
+                      className={`frost-switch${glass ? ' on' : ''}`}
+                      onClick={() => useUI.getState().setGlass(!glass)}
+                    >
+                      <span className="frost-knob" aria-hidden />
+                    </button>
+                  </div>
+                  <label className={`frost-slider-row${glass ? '' : ' off'}`}>
+                    <span className="frost-label">Frostiness</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={frost}
+                      aria-label="Frostiness"
+                      onChange={(e) => useUI.getState().setFrost(Number(e.target.value))}
+                    />
+                    <span className="frost-val num">{frost}%</span>
+                  </label>
+                </div>
               </>
             )}
 

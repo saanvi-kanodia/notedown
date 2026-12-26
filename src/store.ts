@@ -186,6 +186,9 @@ interface UI {
   /** Pages show the background through frosted glass; off makes them solid. Kept on this device. */
   glass: boolean
   setGlass: (on: boolean) => void
+  /** Frosted glass intensity (0–100) on themes with a background image. Kept on this device. */
+  frost: number
+  setFrost: (v: number) => void
   /** In split view, the page you last clicked or typed in. */
   activePage: string | null
   setActivePage: (id: string | null) => void
@@ -274,6 +277,24 @@ export const useUI = create<UI>((set, get) => ({
     if (on) delete document.documentElement.dataset.glass
     else document.documentElement.dataset.glass = 'off'
     set({ glass: on })
+  },
+  frost: (() => {
+    const raw = localStorage.getItem('nd-frost')
+    if (raw === null) return 60
+    const n = Number(raw)
+    return Number.isNaN(n) ? 60 : Math.min(100, Math.max(0, Math.round(n)))
+  })(),
+  setFrost: (v) => {
+    const clamped = Math.min(100, Math.max(0, Math.round(v)))
+    localStorage.setItem('nd-frost', String(clamped))
+    document.documentElement.style.setProperty('--frost', String(clamped / 100))
+    if (!get().glass) {
+      localStorage.setItem('nd-glass', 'on')
+      delete document.documentElement.dataset.glass
+      set({ frost: clamped, glass: true })
+    } else {
+      set({ frost: clamped })
+    }
   },
   activePage: null,
   setActivePage: (id) => get().activePage !== id && set({ activePage: id }),

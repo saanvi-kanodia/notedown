@@ -62,8 +62,9 @@ function GlassToggle() {
   return (
     <button
       className="tb paper-btn glass-btn"
+      aria-pressed={glass}
       aria-label={glass ? 'Pages are glass. Make them solid' : 'Pages are solid. Make them glass'}
-      title={glass ? 'Make pages solid' : 'Let the background show through pages'}
+      title={glass ? 'Make pages solid' : 'Use frosted glass background'}
       onClick={() => useUI.getState().setGlass(!glass)}
     >
       {glass ? <Blend size={15} aria-hidden /> : <Square size={15} aria-hidden />}
