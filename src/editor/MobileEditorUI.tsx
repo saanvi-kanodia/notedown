@@ -393,7 +393,7 @@ export function MobileFormatSheet({
 
   const theme = document.documentElement.dataset.theme ?? 'forest'
   const visibleTextColors = TEXT_COLORS.filter(
-    (t) => !(t.label === 'White' && theme === 'white') && !(t.label === 'Black' && (theme === 'space' || theme === 'ocean')),
+    (t) => !(t.label === 'White' && theme === 'white') && !(t.label === 'Black' && (theme === 'space' || theme === 'ocean' || theme === 'dark')),
   )
 
   return createPortal(

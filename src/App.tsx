@@ -81,7 +81,13 @@ export default function App() {
         <span
           className="theme-dot"
           aria-hidden
-          style={t.backdrops[0] ? { backgroundImage: `url(${backdropThumb(t.backdrops[0].id)})` } : undefined}
+          style={
+            t.backdrops[0]
+              ? { backgroundImage: `url(${backdropThumb(t.backdrops[0].id)})` }
+              : t.id === 'dark'
+                ? { background: '#191919' }
+                : undefined
+          }
         />
       ),
       run: () => void setTheme(t.id),

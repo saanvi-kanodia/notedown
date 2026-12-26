@@ -533,7 +533,7 @@ function Toolbar({ editor, pageId }: { editor: TEditor; pageId: string }) {
             // White on the White theme and black on Space would vanish, so those two are left out there.
             textColors.filter((t) => {
               const th = document.documentElement.dataset.theme ?? 'forest'
-              return !(t.label === 'White' && th === 'white') && !(t.label === 'Black' && (th === 'space' || th === 'ocean'))
+              return !(t.label === 'White' && th === 'white') && !(t.label === 'Black' && (th === 'space' || th === 'ocean' || th === 'dark'))
             }).map((t) => ({
               label: t.label,
               icon: <span className="tc-swatch" style={{ color: t.value ?? 'var(--ink)' }}>A</span>,

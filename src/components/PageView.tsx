@@ -130,7 +130,8 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
   }
 
   const minutes = Math.max(1, Math.round(save.words / 220))
-  const isWhiteTheme = (document.documentElement.dataset.theme ?? 'forest') === 'white'
+  const currentTheme = document.documentElement.dataset.theme ?? 'forest'
+  const isPlainTheme = currentTheme === 'white' || currentTheme === 'dark'
 
   const mobileMenuItems = [
     { label: 'Find in page', icon: <Search size={15} aria-hidden />, run: () => useFind.getState().show(node.id, false, '') },
@@ -144,7 +145,7 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
       checked: p.id === paper,
       run: () => void db.nodes.update(node.id, { paper: p.id }),
     })),
-    ...(!isWhiteTheme
+    ...(!isPlainTheme
       ? [
           'sep' as const,
           {

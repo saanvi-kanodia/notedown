@@ -1,4 +1,4 @@
-export type ThemeId = 'white' | 'space' | 'forest' | 'mountain' | 'ocean'
+export type ThemeId = 'white' | 'dark' | 'space' | 'forest' | 'mountain' | 'ocean'
 
 export interface Backdrop {
   id: string
@@ -69,6 +69,7 @@ export const THEMES: Theme[] = [
     ],
   },
   { id: 'white', name: 'White', note: 'Plain and bright', backdrops: [] },
+  { id: 'dark', name: 'Dark', note: 'Plain and dark', backdrops: [] },
 ]
 
 export const themeById = (id: string) => THEMES.find((t) => t.id === id) ?? THEMES[0]
