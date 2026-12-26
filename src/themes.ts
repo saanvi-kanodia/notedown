@@ -76,4 +76,5 @@ export const themeById = (id: string) => THEMES.find((t) => t.id === id) ?? THEM
 export const backdropUrl = (id: string) => `/backdrops/${id}.webp`
 export const backdropThumb = (id: string) => `/backdrops/${id}-thumb.webp`
 
-export type PageFont = 'sans' | 'serif' | 'mono'
+/** A built-in font, or a Google font as g:<id> (see fonts.ts). */
+export type PageFont = 'sans' | 'serif' | 'mono' | `g:${string}`

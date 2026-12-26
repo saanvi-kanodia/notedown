@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo } from 'react'
 import { db, isHidden, setSetting, type TreeNode } from './db'
+import { applyPageFont } from './fonts'
 import { themeById, type PageFont, type ThemeId } from './themes'
 
 export interface Tree {
@@ -40,15 +41,18 @@ export interface Prefs {
   font: PageFont
   backdrop: Record<string, string>
   customBackdrop: string | null
+  /** False until the saved settings have been read. */
+  ready: boolean
 }
 
-const DEFAULT_PREFS: Prefs = { theme: 'forest', font: 'sans', backdrop: {}, customBackdrop: null }
+const DEFAULT_PREFS: Prefs = { theme: 'forest', font: 'sans', backdrop: {}, customBackdrop: null, ready: false }
 
 export function usePrefs(): Prefs {
   const rows = useLiveQuery(() => db.settings.where('key').anyOf('theme', 'font', 'backdrop').toArray(), [])
   const p = { ...DEFAULT_PREFS }
   for (const r of rows ?? []) (p as Record<string, unknown>)[r.key] = r.value
   if (!rows) p.theme = (localStorage.getItem('nd-theme') as ThemeId) ?? 'forest'
+  p.ready = !!rows
   return p
 }
 
@@ -84,9 +88,10 @@ export function useCustomBackdropUrl() {
 export function useApplyPrefs(prefs: Prefs) {
   useEffect(() => {
     document.documentElement.dataset.theme = prefs.theme
-    document.documentElement.dataset.font = prefs.font
+    // Wait for the saved choice, so a Google font put in place by index.html is not taken away for a moment.
+    if (prefs.ready) applyPageFont(prefs.font)
     localStorage.setItem('nd-theme', prefs.theme)
     const meta = document.querySelector('meta[name="theme-color"]')
     meta?.setAttribute('content', prefs.theme === 'space' || prefs.theme === 'ocean' ? '#000000' : '#ffffff')
-  }, [prefs.theme, prefs.font])
+  }, [prefs.theme, prefs.font, prefs.ready])
 }
