@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check } from 'lucide-react'
 import { useUI } from '../store'
@@ -9,11 +9,18 @@ export interface MenuItem {
   warn?: boolean
   /** Set on items of a pick-one menu: true marks the current choice. */
   checked?: boolean
+  /** Styles the label, e.g. a font shown in itself. */
+  style?: CSSProperties
   run: () => void
 }
 
+/** A small grey title over a group of items. */
+export interface MenuHeading {
+  heading: string
+}
+
 /** A small menu placed under (or above) a button. Arrow keys move, Escape closes. */
-export function Menu({ anchor, items, onClose }: { anchor: HTMLElement; items: (MenuItem | 'sep')[]; onClose: () => void }) {
+export function Menu({ anchor, items, onClose }: { anchor: HTMLElement; items: (MenuItem | MenuHeading | 'sep')[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ top: -999, left: -999 })
 
@@ -55,6 +62,10 @@ export function Menu({ anchor, items, onClose }: { anchor: HTMLElement; items: (
       {items.map((it, i) =>
         it === 'sep' ? (
           <hr key={i} />
+        ) : 'heading' in it ? (
+          <div key={i} className="menu-label" role="presentation">
+            {it.heading}
+          </div>
         ) : (
           <button
             key={i}
@@ -67,7 +78,7 @@ export function Menu({ anchor, items, onClose }: { anchor: HTMLElement; items: (
             }}
           >
             {it.icon}
-            {it.label}
+            {it.style ? <span style={it.style}>{it.label}</span> : it.label}
             {it.checked && <Check size={15} aria-hidden className="menu-check" />}
           </button>
         ),

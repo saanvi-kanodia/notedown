@@ -51,8 +51,40 @@ export const fontById = (id: string) => GOOGLE_FONTS.find((f) => f.id === id)
 export const fontStack = (f: GoogleFont) => `'${f.name}', ${f.fallback}`
 export const fontHref = (f: GoogleFont) => `https://fonts.googleapis.com/css2?${param(f)}&display=swap`
 
-/** Every Google font, cut down to the two letters the Settings tiles show: a few kilobytes in all. */
-export const previewHref = () => `https://fonts.googleapis.com/css2?${GOOGLE_FONTS.map((f) => param(f, false)).join('&')}&text=Ag&display=swap`
+/** Every Google font, cut down to the letters the previews show ("Ag" and the font names): a few kilobytes in all. */
+export const previewHref = () => {
+  const letters = [...new Set(['A', 'g', ...GOOGLE_FONTS.flatMap((f) => [...f.name])])].join('')
+  return `https://fonts.googleapis.com/css2?${GOOGLE_FONTS.map((f) => param(f, false)).join('&')}&text=${encodeURIComponent(letters)}&display=swap`
+}
+
+/** The fonts that need no download, as the toolbar sets them on text. */
+export const BUILTIN_FONTS = [
+  { name: 'Sans', stack: 'var(--font-ui)' },
+  { name: 'Serif', stack: 'var(--font-serif)' },
+  { name: 'Mono', stack: 'var(--font-mono)' },
+]
+
+/** Compares font stacks the way the browser may rewrite them: with or without quotes and spaces. */
+export const sameStack = (a: string, b: string) => a.replace(/['"\s]/g, '') === b.replace(/['"\s]/g, '')
+export const fontByStack = (stack: string) => GOOGLE_FONTS.find((f) => sameStack(fontStack(f), stack))
+
+/** Fetches one Google font, once, for text set in it. */
+export const ensureFont = (f: GoogleFont) => link(`nd-gf-${f.id}`, fontHref(f))
+
+/** Fetches every Google font a page's text is set in. */
+export function ensureFontsIn(doc: { descendants: (fn: (n: { marks: readonly { type: { name: string }; attrs: Record<string, unknown> }[] }) => void) => void }) {
+  const seen = new Set<string>()
+  doc.descendants((n) => {
+    for (const m of n.marks) {
+      const fam = m.type.name === 'textStyle' ? (m.attrs.fontFamily as string | null) : null
+      if (fam && !seen.has(fam)) {
+        seen.add(fam)
+        const f = fontByStack(fam)
+        if (f) ensureFont(f)
+      }
+    }
+  })
+}
 
 function link(id: string, href: string) {
   let el = document.getElementById(id) as HTMLLinkElement | null

@@ -5,16 +5,17 @@ import { Highlight } from '@tiptap/extension-highlight'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { TableKit } from '@tiptap/extension-table'
 import { TextAlign } from '@tiptap/extension-text-align'
-import { Color, TextStyle } from '@tiptap/extension-text-style'
+import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style'
 import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, useEditor, useEditorState, type Editor as TEditor, type JSONContent } from '@tiptap/react'
 import { StarterKit } from '@tiptap/starter-kit'
 import { common, createLowlight } from 'lowlight'
 import {
-  AlignCenter, AlignLeft, AlignRight, ChevronDown, Highlighter, ImageIcon, Link2, List, ListChecks, ListOrdered, PenLine, Redo2, Table, Undo2,
+  AlignCenter, AlignLeft, AlignRight, ChevronDown, Highlighter, ImageIcon, Link2, List, ListChecks, ListOrdered, Minus, PenLine, Plus, Redo2, Table, Undo2,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Menu, type MenuItem } from '../components/Popups'
+import { Menu, type MenuHeading, type MenuItem } from '../components/Popups'
+import { BUILTIN_FONTS, ensureFont, ensureFontsIn, FONT_GROUPS, fontByStack, fontStack, GOOGLE_FONTS, loadPreviews, sameStack } from '../fonts'
 import { Drawing, usePen } from './drawing'
 import { FindBar, FindReplace, useFind } from './find'
 import { InkTools, PageInkLayer, useInkMode, usePageInk } from './pageink'
@@ -95,6 +96,8 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
         Highlight.configure({ multicolor: true }),
         TextStyle,
         Color,
+        FontFamily,
+        FontSize,
         TextAlign.configure({ types: ['heading', 'paragraph'] }),
         PageImage,
         TableKit.configure({ table: { resizable: true } }),
@@ -121,7 +124,11 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
     extensions,
     content: typeof initialContent === "string" ? initialContent : upgradeColors(initialContent),
     editorProps: EDITOR_PROPS,
-    onCreate: ({ editor }) => onState({ status: 'saved', at: null, words: countWords(editor.getText()) }),
+    onCreate: ({ editor }) => {
+      // Google fonts used on this page come in with it.
+      ensureFontsIn(editor.state.doc)
+      onState({ status: 'saved', at: null, words: countWords(editor.getText()) })
+    },
     onUpdate: ({ editor }) => {
       const text = editor.getText()
       onState({ status: 'saving', at: null, words: countWords(text) })
@@ -277,14 +284,52 @@ function Toolbar({ editor }: { editor: TEditor }) {
       task: e.isActive('taskList'),
       align: e.isActive({ textAlign: 'center' }) ? 'center' : e.isActive({ textAlign: 'right' }) ? 'right' : 'left',
       color: (e.getAttributes('textStyle').color as string | undefined) ?? null,
+      fontFamily: (e.getAttributes('textStyle').fontFamily as string | undefined) ?? null,
+      fontSize: (e.getAttributes('textStyle').fontSize as string | undefined) ?? null,
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
     }),
   })
-  const [menu, setMenu] = useState<{ at: HTMLElement; items: (MenuItem | 'sep')[] } | null>(null)
+  const [menu, setMenu] = useState<{ at: HTMLElement; items: (MenuItem | MenuHeading | 'sep')[] } | null>(null)
   const c = () => editor.chain().focus()
 
-  const openMenu = (e: React.MouseEvent<HTMLElement>, items: (MenuItem | 'sep')[]) => setMenu(menu ? null : { at: e.currentTarget, items })
+  const openMenu = (e: React.MouseEvent<HTMLElement>, items: (MenuItem | MenuHeading | 'sep')[]) => setMenu(menu ? null : { at: e.currentTarget, items })
+
+  // Font: the page's own font, the built-in three, then Google fonts by kind, each shown in itself.
+  const fontName = s.fontFamily ? (BUILTIN_FONTS.find((f) => sameStack(f.stack, s.fontFamily!))?.name ?? fontByStack(s.fontFamily)?.name ?? 'Font') : 'Page font'
+  const setFont = (stack: string | null) => {
+    if (!stack) return c().unsetFontFamily().run()
+    const g = fontByStack(stack)
+    if (g) ensureFont(g)
+    c().setFontFamily(stack).run()
+  }
+  const fontMenu = (e: React.MouseEvent<HTMLElement>) => {
+    loadPreviews()
+    openMenu(e, [
+      { label: 'Page font', checked: !s.fontFamily, run: () => setFont(null) },
+      ...BUILTIN_FONTS.map((f) => ({ label: f.name, style: { fontFamily: f.stack }, checked: !!s.fontFamily && sameStack(s.fontFamily, f.stack), run: () => setFont(f.stack) })),
+      ...FONT_GROUPS.flatMap((g) => [
+        'sep' as const,
+        { heading: g },
+        ...GOOGLE_FONTS.filter((f) => f.group === g).map((f) => ({
+          label: f.name,
+          style: { fontFamily: fontStack(f), fontSize: `${Math.round(14 * (f.scale ?? 1))}px` },
+          checked: !!s.fontFamily && sameStack(s.fontFamily, fontStack(f)),
+          run: () => setFont(fontStack(f)),
+        })),
+      ]),
+    ])
+  }
+
+  // Size in px: − and + step through the list; the number opens it.
+  const SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 64]
+  const size = s.fontSize ? parseFloat(s.fontSize) : null
+  const setSize = (px: number | null) => (px ? c().setFontSize(`${px}px`).run() : c().unsetFontSize().run())
+  const stepSize = (dir: 1 | -1) => {
+    const cur = size ?? 16
+    const next = dir > 0 ? SIZES.find((v) => v > cur) : [...SIZES].reverse().find((v) => v < cur)
+    if (next) setSize(next)
+  }
 
   const setLink = () => {
     const prev = editor.getAttributes('link').href as string | undefined
@@ -321,6 +366,34 @@ function Toolbar({ editor }: { editor: TEditor }) {
         {s.block}
         <ChevronDown size={14} aria-hidden />
       </button>
+      <span className="sep" aria-hidden />
+      <button className="tb block-select font-select" aria-haspopup="menu" aria-label={`Font: ${fontName}`} title="Font" onClick={fontMenu}>
+        <span>{fontName}</span>
+        <ChevronDown size={14} aria-hidden />
+      </button>
+      <span className="size-ctl" role="group" aria-label="Text size">
+        <button className="tb" aria-label="Smaller text" title="Smaller" onClick={() => stepSize(-1)}>
+          <Minus size={14} aria-hidden />
+        </button>
+        <button
+          className="tb size-pick"
+          aria-haspopup="menu"
+          aria-label={`Text size ${size ?? 'default'}`}
+          title="Text size"
+          onClick={(e) =>
+            openMenu(e, [
+              { label: 'Default', checked: size === null, run: () => setSize(null) },
+              'sep',
+              ...SIZES.map((v) => ({ label: String(v), checked: size === v, run: () => setSize(v) })),
+            ])
+          }
+        >
+          {size ?? 16}
+        </button>
+        <button className="tb" aria-label="Larger text" title="Larger" onClick={() => stepSize(1)}>
+          <Plus size={14} aria-hidden />
+        </button>
+      </span>
       <span className="sep" aria-hidden />
       <button className="tb" aria-label="Bold" title="Bold  ⌘B" aria-pressed={s.bold} style={{ fontWeight: 700 }} onClick={() => c().toggleBold().run()}>
         B
