@@ -1,11 +1,12 @@
 import type { Editor, JSONContent } from '@tiptap/react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlignJustify, Check, FilePlus2, Grid3x3, Grip, MoreHorizontal, Square, Trash2 } from 'lucide-react'
+import { AlignJustify, Check, Columns2, FilePlus2, Grid3x3, Grip, MoreHorizontal, Square, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { moveToTrash, newChild } from '../actions'
 import { db, pathOf, renameNode, type Paper, type TreeNode } from '../db'
 import type { Tree } from '../data'
 import { PageEditor, type SaveState } from '../editor/Editor'
+import { goExact, useUI } from '../store'
 import { Menu } from './Popups'
 
 const PAPERS: { id: Paper; label: string; icon: React.ReactNode }[] = [
@@ -22,7 +23,10 @@ const when = (t: number) =>
     ? time(t)
     : new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 
-export function PageView({ id, tree }: { id: string; tree: Tree }) {
+/** In split view, the page left open when this side closes. */
+type Props = { id: string; tree: Tree; other?: string }
+
+export function PageView({ id, tree, other }: Props) {
   const node = tree.byId.get(id)
   // Read the stored document once per page; the editor owns it after that.
   // Tag the result with its id: while switching pages the hook briefly returns the old page.
@@ -31,7 +35,8 @@ export function PageView({ id, tree }: { id: string; tree: Tree }) {
 
   if (!node || node.kind !== 'page' || !tree.visible(node)) {
     return (
-      <div className="sheet">
+      <div className="sheet" data-page={id}>
+        {other && <CloseSide other={other} />}
         <div className="view">
           <h1>This page is not here</h1>
           <p className="muted">It may be in the trash, or it was deleted.</p>
@@ -43,10 +48,28 @@ export function PageView({ id, tree }: { id: string; tree: Tree }) {
     )
   }
   if (!loaded || loaded.id !== id) return <div className="sheet" aria-busy="true" />
-  return <LoadedPage key={id} node={node} tree={tree} content={doc?.content ?? null} />
+  return <LoadedPage key={id} node={node} tree={tree} content={doc?.content ?? null} other={other} />
 }
 
-function LoadedPage({ node, tree, content }: { node: TreeNode; tree: Tree; content: JSONContent | null }) {
+/** Closes this side of a split, leaving the other page on its own. */
+function CloseSide({ other }: { other: string }) {
+  return (
+    <button className="tb split-x" aria-label="Close this side" title="Close this side" onClick={() => goExact(`/page/${other}`)}>
+      <X size={16} aria-hidden />
+    </button>
+  )
+}
+
+function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree; content: JSONContent | null; other?: string }) {
+  const active = useUI((s) => s.activePage === node.id)
+  // The page that opens last is the one you are working in, until you click the other.
+  useEffect(() => {
+    useUI.getState().setActivePage(node.id)
+    return () => {
+      if (useUI.getState().activePage === node.id) useUI.getState().setActivePage(null)
+    }
+  }, [node.id])
+  const touch = () => useUI.getState().setActivePage(node.id)
   const [save, setSave] = useState<SaveState>({ status: 'saved', at: null, words: 0 })
   const [menuAt, setMenuAt] = useState<HTMLElement | null>(null)
   const [paperAt, setPaperAt] = useState<HTMLElement | null>(null)
@@ -64,7 +87,14 @@ function LoadedPage({ node, tree, content }: { node: TreeNode; tree: Tree; conte
 
   const minutes = Math.max(1, Math.round(save.words / 220))
   return (
-    <article className="sheet" data-paper={paper === 'plain' ? undefined : paper} aria-label={node.title || 'Untitled'}>
+    <article
+      className={`sheet${other && active ? ' active' : ''}`}
+      data-page={node.id}
+      data-paper={paper === 'plain' ? undefined : paper}
+      aria-label={node.title || 'Untitled'}
+      onPointerDownCapture={touch}
+      onFocusCapture={touch}
+    >
       <PageEditor
         header={
         <div className="page-top">
@@ -107,12 +137,14 @@ function LoadedPage({ node, tree, content }: { node: TreeNode; tree: Tree; conte
           <button className="tb" aria-label="More" aria-haspopup="menu" onClick={(e) => setMenuAt(menuAt ? null : e.currentTarget)}>
             <MoreHorizontal size={16} aria-hidden />
           </button>
+          {other && <CloseSide other={other} />}
           {menuAt && (
             <Menu
               anchor={menuAt}
               onClose={() => setMenuAt(null)}
               items={[
                 { label: 'New subpage', icon: <FilePlus2 size={15} aria-hidden />, run: () => void newChild(node) },
+                ...(other ? [] : [{ label: 'Open a page beside this', icon: <Columns2 size={15} aria-hidden />, run: () => useUI.getState().setBeside(true) }]),
                 'sep',
                 { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, node.id) },
               ]}

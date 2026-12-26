@@ -5,7 +5,7 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { CaseSensitive, ChevronDown, ChevronRight, ChevronUp, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 
 /* Find and replace in a page. Matches are found per paragraph, so a word that is half bold still counts. */
@@ -83,15 +83,20 @@ export const FindReplace = Extension.create({
   },
 })
 
-export const useFind = create<{ open: boolean; replace: boolean; seed: string; show: (replace: boolean, seed: string) => void; hide: () => void }>(
-  (set) => ({
-    open: false,
-    replace: false,
-    seed: '',
-    show: (replace, seed) => set((s) => ({ open: true, replace: replace || s.replace, seed })),
-    hide: () => set({ open: false, seed: '' }),
-  }),
-)
+/** The find bar, open on one page at a time. */
+export const useFind = create<{
+  page: string | null
+  replace: boolean
+  seed: string
+  show: (page: string, replace: boolean, seed: string) => void
+  hide: (page?: string) => void
+}>((set, get) => ({
+  page: null,
+  replace: false,
+  seed: '',
+  show: (page, replace, seed) => set((s) => ({ page, replace: replace || (s.page === page && s.replace), seed })),
+  hide: (page) => (!page || get().page === page) && set({ page: null, seed: '' }),
+}))
 
 const setFind = (editor: Editor, patch: Partial<FindState>) => editor.view.dispatch(editor.state.tr.setMeta(key, patch))
 
@@ -103,8 +108,11 @@ function reveal(editor: Editor) {
   editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, m.from, m.to)).scrollIntoView())
 }
 
-export function FindBar({ editor }: { editor: Editor }) {
-  const { open, replace, seed, hide } = useFind()
+export function FindBar({ editor, pageId }: { editor: Editor; pageId: string }) {
+  const open = useFind((s) => s.page === pageId)
+  const replace = useFind((s) => s.replace)
+  const seed = useFind((s) => s.seed)
+  const hide = useCallback(() => useFind.getState().hide(pageId), [pageId])
   const [query, setQuery] = useState('')
   const [withText, setWithText] = useState('')
   const [showReplace, setShowReplace] = useState(replace)

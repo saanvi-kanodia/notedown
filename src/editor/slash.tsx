@@ -55,10 +55,10 @@ export function slashItems(pageId: string): SlashItem[] {
       run: (e, r) => {
         del(e, r).run()
         if (usePen.getState().tool === 'select') usePen.getState().set({ tool: 'pen' })
-        useInkMode.getState().set(true)
+        useInkMode.getState().set(pageId)
       },
     },
-    { title: 'Sticky note', keywords: 'sticky post-it postit note memo', icon: <StickyNote size={16} />, run: (e, r) => { del(e, r).run(); addSticky() } },
+    { title: 'Sticky note', keywords: 'sticky post-it postit note memo', icon: <StickyNote size={16} />, run: (e, r) => { del(e, r).run(); addSticky(pageId) } },
     { title: 'Drawing box', keywords: 'drawing box draw sketch canvas doodle', icon: <SquarePen size={16} />, run: (e, r) => del(e, r).insertDrawing().run() },
     {
       title: 'Image',

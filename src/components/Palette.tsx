@@ -1,11 +1,11 @@
 import MiniSearch from 'minisearch'
-import { Archive, FilePlus2, FileText, FolderPlus, Palette as PaletteIcon, Search, Settings, SquareCheck, StickyNote, Trash2 } from 'lucide-react'
+import { Archive, Columns2, FilePlus2, FileText, FolderPlus, Palette as PaletteIcon, Search, Settings, SquareCheck, StickyNote, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { newNotebook, newPage } from '../actions'
 import { db, pathOf } from '../db'
 import { setTheme, type Tree } from '../data'
-import { go, useRoute, useUI } from '../store'
+import { go, openBeside, useRoute, useUI } from '../store'
 import { THEMES } from '../themes'
 import { composeNote } from './Board'
 
@@ -16,6 +16,8 @@ interface Hit {
   sub?: string
   icon: ReactNode
   run: () => void
+  /** ⌥↵: open this page beside the one that is open. */
+  beside?: () => void
   terms?: string[]
 }
 
@@ -87,7 +89,14 @@ function PaletteDialog({ tree }: { tree: Tree }) {
   }, [docs])
 
   const currentPage = route.name === 'page' ? route.id : undefined
+  const openPages = route.name === 'page' ? [route.id, route.split] : []
+  // Picking a page to show beside the open one: only pages, and not the one already open.
+  const beside = useUI((s) => s.besideOpen) && !!currentPage
+  useEffect(() => setQ(''), [beside])
   const commands: Hit[] = [
+    ...(currentPage && route.name === 'page' && !route.split
+      ? [{ key: 'c-split', group: 'Commands' as const, title: 'Open a page beside this one', icon: <Columns2 size={16} />, run: () => useUI.getState().setBeside(true) }]
+      : []),
     { key: 'c-new', group: 'Commands', title: 'New page', icon: <FilePlus2 size={16} />, run: () => void newPage(currentPage) },
     { key: 'c-qn', group: 'Commands', title: 'New quick note', icon: <StickyNote size={16} />, run: () => composeNote('text') },
     { key: 'c-cl', group: 'Commands', title: 'New checklist', icon: <SquareCheck size={16} />, run: () => composeNote('checklist') },
@@ -119,16 +128,17 @@ function PaletteDialog({ tree }: { tree: Tree }) {
       title,
       sub: where(id),
       icon: <FileText size={16} />,
-      run: () => go(`/page/${id}`),
+      run: () => (beside ? openBeside(id) : go(`/page/${id}`)),
+      beside: currentPage && !openPages.includes(id) ? () => openBeside(id) : undefined,
       terms,
     })
     if (!query) {
       const recent = tree.all
-        .filter((n) => n.kind === 'page' && tree.visible(n) && n.id !== currentPage)
+        .filter((n) => n.kind === 'page' && tree.visible(n) && !openPages.includes(n.id))
         .sort((a, b) => b.updatedAt - a.updatedAt)
-        .slice(0, 6)
+        .slice(0, beside ? 8 : 6)
         .map((n) => pageHit(n.id, n.title || 'Untitled'))
-      return [...recent, ...commands.slice(0, 3)]
+      return beside ? recent : [...recent, ...commands.slice(0, 3)]
     }
     const noteHit = (id: string, title: string, terms?: string[]): Hit => ({
       key: id,
@@ -147,6 +157,7 @@ function PaletteDialog({ tree }: { tree: Tree }) {
       ...found.filter((r) => r.kind === 'note').map((r) => noteHit(r.id as string, r.title as string, r.terms)),
     ]
     const ql = query.toLowerCase()
+    if (beside) return pages.filter((h) => h.group === 'Pages' && !openPages.includes(h.key))
     const cmds = commands.filter((c) => c.title.toLowerCase().includes(ql))
     return [...pages, ...cmds]
   })()
@@ -165,7 +176,10 @@ function PaletteDialog({ tree }: { tree: Tree }) {
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') setSel((i) => Math.min(hits.length - 1, i + 1))
     else if (e.key === 'ArrowUp') setSel((i) => Math.max(0, i - 1))
-    else if (e.key === 'Enter') choose(hits[sel])
+    else if (e.key === 'Enter' && e.altKey && hits[sel]?.beside) {
+      close()
+      hits[sel].beside!()
+    } else if (e.key === 'Enter') choose(hits[sel])
     else if (e.key === 'Escape') close()
     else return
     e.preventDefault()
@@ -174,13 +188,13 @@ function PaletteDialog({ tree }: { tree: Tree }) {
   let lastGroup = ''
   return createPortal(
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === 'Escape' && close()}>
-      <div className="palette" role="dialog" aria-modal="true" aria-label="Search and commands">
+      <div className="palette" role="dialog" aria-modal="true" aria-label={beside ? 'Open a page beside this one' : 'Search and commands'}>
         <div className="palette-input">
           <Search size={18} aria-hidden className="muted" />
           <input
             ref={inputRef}
             value={q}
-            placeholder="Search pages and notes, or type a command"
+            placeholder={beside ? 'Pick a page to open beside this one' : 'Search pages and notes, or type a command'}
             aria-label="Search"
             role="combobox"
             aria-expanded="true"
@@ -228,6 +242,11 @@ function PaletteDialog({ tree }: { tree: Tree }) {
           <span>
             <kbd>↵</kbd> to open
           </span>
+          {currentPage && !beside && (
+            <span>
+              <kbd>⌥↵</kbd> to open beside
+            </span>
+          )}
           <span>
             <kbd>esc</kbd> to close
           </span>

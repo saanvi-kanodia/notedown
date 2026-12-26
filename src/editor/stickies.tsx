@@ -11,8 +11,8 @@ const H = 180
 const MIN = 120
 
 /** The open page's sticky layer, so the toolbar and slash menu can add a note to it. */
-export const useStickyLayer = create<{ add: (() => void) | null }>(() => ({ add: null }))
-export const addSticky = () => useStickyLayer.getState().add?.()
+export const useStickyLayer = create<{ adds: Record<string, () => void> }>(() => ({ adds: {} }))
+export const addSticky = (pageId: string) => useStickyLayer.getState().adds[pageId]?.()
 
 const LABEL: Record<StickyColor, string> = { yellow: 'Yellow', pink: 'Pink', green: 'Green', blue: 'Blue', orange: 'Orange', purple: 'Purple' }
 
@@ -23,7 +23,7 @@ const LABEL: Record<StickyColor, string> = { yellow: 'Yellow', pink: 'Pink', gre
 export function StickyLayer({ pageId, docRef }: { pageId: string; docRef: React.RefObject<HTMLDivElement | null> }) {
   const notes = useLiveQuery(() => db.stickies.where('pageId').equals(pageId).sortBy('createdAt'), [pageId])
   const z = useUI((s) => s.zoom)
-  const inking = useInkMode((s) => s.on)
+  const inking = useInkMode((s) => s.page === pageId)
   const [box, setBox] = useState({ top: 0, width: 0 })
   const [front, setFront] = useState<string | null>(null)
   const [fresh, setFresh] = useState<string | null>(null)
@@ -55,8 +55,7 @@ export function StickyLayer({ pageId, docRef }: { pageId: string; docRef: React.
 
   // New notes go to the right of the text where there is room, near the top of what you can see.
   useEffect(() => {
-    useStickyLayer.setState({
-      add: () => {
+    const add = () => {
         const sheet = docRef.current?.parentElement
         const view = sheet ? sheet.scrollTop / z - box.top + 72 : 0
         const right = Math.min(380 + 24, cx - W - 16)
@@ -67,9 +66,13 @@ export function StickyLayer({ pageId, docRef }: { pageId: string; docRef: React.
         void db.stickies.add(n)
         setFresh(n.id)
         setFront(n.id)
-      },
-    })
-    return () => useStickyLayer.setState({ add: null })
+    }
+    useStickyLayer.setState((s) => ({ adds: { ...s.adds, [pageId]: add } }))
+    return () =>
+      useStickyLayer.setState((s) => {
+        const { [pageId]: _gone, ...adds } = s.adds
+        return s.adds[pageId] === add ? { adds } : s
+      })
   }, [pageId, notes, box.top, cx, z, docRef])
 
   if (!notes?.length) return null

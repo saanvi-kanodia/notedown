@@ -1,9 +1,9 @@
-import { ChevronRight, FileText, GripHorizontal, House, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Settings, Trash2 } from 'lucide-react'
+import { ChevronRight, Columns2, FileText, GripHorizontal, House, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Settings, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { moveToTrash, newChild, newNotebook } from '../actions'
 import { canHold, moveNode, renameNode, type TreeNode } from '../db'
 import type { Tree } from '../data'
-import { go, useRoute, useUI } from '../store'
+import { go, openBeside, useRoute, useUI } from '../store'
 import { Menu } from './Popups'
 
 export function Sidebar({ tree }: { tree: Tree | undefined }) {
@@ -92,7 +92,10 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
   const [menuAt, setMenuAt] = useState<HTMLElement | null>(null)
   const kids = tree.kids(node.id)
   const hasKids = kids.length > 0
-  const isCurrent = node.id === currentId
+  const route = useRoute()
+  // In split view both open pages are marked.
+  const isCurrent = node.id === currentId || (route.name === 'page' && route.split === node.id)
+  const besideable = node.kind === 'page' && route.name === 'page' && route.id !== node.id && route.split !== node.id
   const rowRef = useRef<HTMLDivElement>(null)
 
   // Open the branches that lead to a page when you go to it. Only on arrival, so you can still fold them away.
@@ -114,8 +117,10 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
     if (isCurrent) rowRef.current?.scrollIntoView({ block: 'nearest' })
   }, [isCurrent])
 
-  const open = () => {
-    if (node.kind === 'page') go(`/page/${node.id}`)
+  // ⌥-click opens the page beside the one you are reading.
+  const open = (e?: { altKey: boolean }) => {
+    if (e?.altKey && besideable) openBeside(node.id)
+    else if (node.kind === 'page') go(`/page/${node.id}`)
     else toggle(node.id)
   }
 
@@ -156,11 +161,11 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
         }}
         aria-current={isCurrent ? 'page' : undefined}
         tabIndex={0}
-        onClick={open}
+        onClick={(e) => open(e)}
         onDoubleClick={() => node.kind !== 'page' && setRenaming(node.id)}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return
-          if (e.key === 'Enter') open()
+          if (e.key === 'Enter') open(e)
           else if (e.key === 'ArrowRight') toggle(node.id, true)
           else if (e.key === 'ArrowLeft') toggle(node.id, false)
           else if (e.key === 'F2') setRenaming(node.id)
@@ -234,6 +239,7 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
           items={[
             { label: childLabel, icon: <Plus size={15} aria-hidden />, run: () => void newChild(node) },
             { label: 'Rename', icon: <Pencil size={15} aria-hidden />, run: () => setRenaming(node.id) },
+            ...(besideable ? [{ label: 'Open in split view', icon: <Columns2 size={15} aria-hidden />, run: () => openBeside(node.id) }] : []),
             'sep',
             { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, currentId) },
           ]}

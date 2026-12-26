@@ -642,10 +642,19 @@ svg.lucide { flex: none; }
 .title-input::placeholder { color: var(--muted); opacity: 0.6; }
 .sheet > .page-foot {
   position: sticky; bottom: 0; z-index: 4; margin-top: auto; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 20px;
-  min-height: 36px; padding: 0 196px 0 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums;
+  min-height: 36px; padding: 0 228px 0 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums;
   background: var(--head-bg);
 }
 .page-foot .saved { display: flex; align-items: center; gap: 6px; }
+/* Split view: two pages side by side. The one you are not working in dims its toolbar until you reach for it. */
+.main.two-up { flex-direction: row; gap: 10px; }
+.main.two-up > .sheet { flex: 1 1 0; min-width: 0; }
+.main.two-up > .sheet:has(+ .sheet) > .page-foot { padding-right: 20px; }
+.main.two-up > .sheet > .sticky-head > .toolbar { transition: opacity 0.15s ease; }
+.main.two-up > .sheet:not(.active) > .sticky-head > .toolbar:not(:hover, :focus-within) { opacity: 0.55; }
+.sheet > .split-x { position: absolute; top: 10px; right: 12px; z-index: 5; }
+.app.full .main.two-up { gap: 1px; }
+@media (prefers-reduced-motion: reduce) { .main.two-up > .sheet > .sticky-head > .toolbar { transition: none; } }
 
 /* ---------- Editor content ---------- */
 .ProseMirror { outline: none; min-height: 240px; color: var(--ink); }
@@ -1111,7 +1120,10 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 @media (max-width: 860px) {
   /* Phones pinch to zoom, so the zoom buttons step aside and the footer keeps one line. */
   .view-ctl :is(.zoom-pct, [aria-label='Zoom in'], [aria-label='Zoom out']) { display: none; }
-  .sheet > .page-foot { padding-right: 80px; gap: 14px; }
+  .sheet > .page-foot { padding-right: 112px; gap: 14px; }
+  /* Two pages stack on a narrow screen. */
+  .main.two-up { flex-direction: column; }
+  .main.two-up > .sheet:not(.active) > .sticky-head > .toolbar { display: none; }
   .side { display: none; }
   .sheet > .doc { padding: 28px 24px 96px; }
   .sheet > .view { padding: 24px 20px 48px; }

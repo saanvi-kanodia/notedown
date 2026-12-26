@@ -1,17 +1,17 @@
-import { useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 
 /* ---------- Hash routes: #/page/<id>, #/notes, #/notes/archive, #/trash, #/settings, #/ ---------- */
 export type Route =
   | { name: 'home' }
-  | { name: 'page'; id: string }
+  | { name: 'page'; id: string; split?: string }
   | { name: 'notes'; archive: boolean }
   | { name: 'trash' }
   | { name: 'settings' }
 
 function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/')
-  if (parts[0] === 'page' && parts[1]) return { name: 'page', id: parts[1] }
+  if (parts[0] === 'page' && parts[1]) return parts[2] && parts[2] !== parts[1] ? { name: 'page', id: parts[1], split: parts[2] } : { name: 'page', id: parts[1] }
   if (parts[0] === 'notes') return { name: 'notes', archive: parts[1] === 'archive' }
   if (parts[0] === 'trash') return { name: 'trash' }
   if (parts[0] === 'settings') return { name: 'settings' }
@@ -25,11 +25,47 @@ function subscribe(cb: () => void) {
 
 export function useRoute(): Route {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash)
-  return parse(hash)
+  return useMemo(() => parse(hash), [hash])
 }
 
 export function go(path: string) {
   window.location.hash = path
+}
+
+/* Split view: #/page/<left>/<right>. While two pages are open, opening another page (from the sidebar,
+   search, a link) replaces the side you last worked in, and opening one that is already open keeps both.
+   This runs before React reads the new address, so the single-page address never shows. */
+let exact = false
+/** Goes exactly where asked, even out of split view. */
+export function goExact(path: string) {
+  exact = true
+  window.location.hash = path
+}
+let lastHash = window.location.hash
+window.addEventListener('hashchange', () => {
+  const prev = parse(lastHash)
+  const next = parse(window.location.hash)
+  if (!exact && prev.name === 'page' && prev.split && next.name === 'page' && !next.split) {
+    const right = useUI.getState().activePage === prev.split
+    const to =
+      next.id === prev.id || next.id === prev.split
+        ? `#/page/${prev.id}/${prev.split}`
+        : right
+          ? `#/page/${prev.id}/${next.id}`
+          : `#/page/${next.id}/${prev.split}`
+    history.replaceState(history.state, '', to)
+    useUI.getState().setActivePage(next.id)
+  }
+  exact = false
+  lastHash = window.location.hash
+})
+
+/** Opens a page beside the one that is open. */
+export function openBeside(id: string) {
+  const r = parse(window.location.hash)
+  if (r.name !== 'page' || r.id === id) return goExact(`/page/${id}`)
+  useUI.getState().setActivePage(id)
+  goExact(`/page/${r.id}/${id}`)
 }
 
 /* ---------- UI state ---------- */
@@ -74,6 +110,12 @@ interface UI {
   /** Asks the Quick notes board to open its composer, as text or as a checklist. */
   compose: 'text' | 'checklist' | null
   setCompose: (kind: 'text' | 'checklist' | null) => void
+  /** In split view, the page you last clicked or typed in. */
+  activePage: string | null
+  setActivePage: (id: string | null) => void
+  /** Search opens to pick a page to show beside this one. */
+  besideOpen: boolean
+  setBeside: (open: boolean) => void
 }
 
 const savedExpanded = (() => {
@@ -88,7 +130,7 @@ let toastTimer: number | undefined
 
 export const useUI = create<UI>((set, get) => ({
   paletteOpen: false,
-  setPalette: (open) => set({ paletteOpen: open }),
+  setPalette: (open) => set(open ? { paletteOpen: true } : { paletteOpen: false, besideOpen: false }),
   expanded: savedExpanded,
   toggle: (id, open) => {
     const expanded = { ...get().expanded, [id]: open ?? !get().expanded[id] }
@@ -119,6 +161,10 @@ export const useUI = create<UI>((set, get) => ({
   setOpenNote: (id) => set({ openNote: id }),
   compose: null,
   setCompose: (kind) => set({ compose: kind }),
+  activePage: null,
+  setActivePage: (id) => get().activePage !== id && set({ activePage: id }),
+  besideOpen: false,
+  setBeside: (open) => set({ besideOpen: open, paletteOpen: open }),
   toast: null,
   showToast: (t) => {
     window.clearTimeout(toastTimer)

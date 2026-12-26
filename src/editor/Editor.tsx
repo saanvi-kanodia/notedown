@@ -14,6 +14,7 @@ import {
   AlignCenter, AlignLeft, AlignRight, ChevronDown, Highlighter, ImageIcon, Link2, List, ListChecks, ListOrdered, Minus, PenLine, Plus, Redo2, Table, Undo2, StickyNote,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useUI } from '../store'
 import { Menu, type MenuHeading, type MenuItem } from '../components/Popups'
 import { BUILTIN_FONTS, ensureFont, ensureFontsIn, FONT_GROUPS, fontByStack, fontStack, GOOGLE_FONTS, loadPreviews, sameStack } from '../fonts'
 import { Drawing, usePen } from './drawing'
@@ -75,7 +76,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
     return () => ro.disconnect()
   }, [])
   const ink = usePageInk(pageId)
-  const inking = useInkMode((s) => s.on)
+  const inking = useInkMode((s) => s.page === pageId)
   const pending = useRef<null | (() => Promise<void>)>(null)
 
   // The stored page is read once; later saves must not reset the editor.
@@ -156,17 +157,20 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.code !== 'KeyF' || e.shiftKey) return
+      // With two pages open, ⌘F finds in the one you are working in.
+      const active = useUI.getState().activePage
+      if (active && active !== pageId && document.querySelector(`[data-page="${active}"]`)) return
       e.preventDefault()
       const { from, to } = editor.state.selection
       const picked = from !== to ? editor.state.doc.textBetween(from, to, ' ').slice(0, 200) : ''
-      useFind.getState().show(e.altKey, picked.includes('\n') ? '' : picked)
+      useFind.getState().show(pageId, e.altKey, picked.includes('\n') ? '' : picked)
     }
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
-      useFind.getState().hide()
+      useFind.getState().hide(pageId)
     }
-  }, [editor])
+  }, [editor, pageId])
 
   // Save anything still waiting when you leave the page or close the tab.
   useEffect(() => {
@@ -185,8 +189,8 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
     <>
       <div className="sticky-head">
         {header}
-        {inking ? <InkTools ink={ink} /> : <Toolbar editor={editor} />}
-        {!inking && <FindBar editor={editor} />}
+        {inking ? <InkTools ink={ink} /> : <Toolbar editor={editor} pageId={pageId} />}
+        {!inking && <FindBar editor={editor} pageId={pageId} />}
       </div>
       <div className="doc" ref={docRef}>
         {title}
@@ -262,13 +266,13 @@ function lastHighlight() {
 }
 
 /** Drawing starts with the pen, even if Select was the last tool. */
-function startInk() {
+function startInk(pageId: string) {
   const pen = usePen.getState()
   if (pen.tool === 'select') pen.set({ tool: 'pen' })
-  useInkMode.getState().set(true)
+  useInkMode.getState().set(pageId)
 }
 
-function Toolbar({ editor }: { editor: TEditor }) {
+function Toolbar({ editor, pageId }: { editor: TEditor; pageId: string }) {
   const [hl, setHl] = useState(lastHighlight)
   const s = useEditorState({
     editor,
@@ -511,10 +515,10 @@ function Toolbar({ editor }: { editor: TEditor }) {
       <button className="tb" aria-label="Image" onClick={() => pickImage(editor)}>
         <ImageIcon size={16} aria-hidden />
       </button>
-      <button className="tb" aria-label="Draw on the page" title="Draw on the page" onClick={startInk}>
+      <button className="tb" aria-label="Draw on the page" title="Draw on the page" onClick={() => startInk(pageId)}>
         <PenLine size={16} aria-hidden />
       </button>
-      <button className="tb" aria-label="Sticky note" title="Sticky note" onClick={() => addSticky()}>
+      <button className="tb" aria-label="Sticky note" title="Sticky note" onClick={() => addSticky(pageId)}>
         <StickyNote size={16} aria-hidden />
       </button>
       <button

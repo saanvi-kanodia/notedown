@@ -1,4 +1,4 @@
-import { FileText, Maximize2, Minimize2, PanelBottomClose, PanelBottomOpen, Palette as PaletteIcon, Plus, Search, Settings, SquareCheck, StickyNote, ZoomIn, ZoomOut } from 'lucide-react'
+import { Columns2, FileText, Maximize2, Minimize2, PanelBottomClose, PanelBottomOpen, Palette as PaletteIcon, Plus, Search, Settings, SquareCheck, StickyNote, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { newPage } from './actions'
 import { BoardView, composeNote, NoteDialogHost } from './components/Board'
@@ -8,7 +8,7 @@ import { PageView } from './components/PageView'
 import { Rail, Sidebar } from './components/Sidebar'
 import { HomeView, SettingsView, TrashView } from './components/Views'
 import { currentBackdrop, setTheme, useApplyPrefs, useCustomBackdropUrl, usePrefs, useTree } from './data'
-import { go, useRoute, useUI } from './store'
+import { go, goExact, useRoute, useUI } from './store'
 import { backdropThumb, backdropUrl, THEMES } from './themes'
 
 export default function App() {
@@ -46,9 +46,12 @@ export default function App() {
         if (inEditor && !window.getSelection()?.isCollapsed) return
         e.preventDefault()
         setPalette(!useUI.getState().paletteOpen)
-      } else if (mod && e.key === '\\') {
+      } else if (mod && !e.altKey && e.key === '\\') {
         e.preventDefault()
         useUI.getState().setSide(!useUI.getState().sideOpen)
+      } else if (mod && e.altKey && e.code === 'Backslash' && route.name === 'page') {
+        e.preventDefault()
+        closeOrSplit(route.id, route.split)
       } else if (mod && e.altKey && e.code === 'KeyN') {
         e.preventDefault()
         void newPage(route.name === 'page' ? route.id : undefined)
@@ -125,10 +128,15 @@ export default function App() {
           )}
         </div>
       </header>}
-        <main className="main">
-          <ViewControls page={route.name === 'page'} />
-          {!tree ? null : route.name === 'page' ? (
-            <PageView id={route.id} tree={tree} />
+        <main className={`main${route.name === 'page' && route.split ? ' two-up' : ''}`}>
+          <ViewControls page={route.name === 'page'} split={route.name === 'page' ? route.split : undefined} id={route.name === 'page' ? route.id : undefined} />
+          {!tree ? null : route.name === 'page' && route.split ? (
+            <>
+              <PageView key="left" id={route.id} tree={tree} other={route.split} />
+              <PageView key="right" id={route.split} tree={tree} other={route.id} />
+            </>
+          ) : route.name === 'page' ? (
+            <PageView key="left" id={route.id} tree={tree} />
           ) : route.name === 'notes' ? (
             <BoardView key={String(route.archive)} archive={route.archive} />
           ) : route.name === 'trash' ? (
@@ -156,7 +164,7 @@ const stepZoom = (dir: 1 | -1) => {
 }
 
 /** Bottom right of the panel: zoom (on pages), minimise and full screen. */
-function ViewControls({ page }: { page: boolean }) {
+function ViewControls({ page, split, id }: { page: boolean; split?: string; id?: string }) {
   const full = useUI((s) => s.full)
   const mini = useUI((s) => s.mini)
   const zoom = useUI((s) => s.zoom)
@@ -216,6 +224,17 @@ function ViewControls({ page }: { page: boolean }) {
             </button>
           </>
         )}
+        {page && !mini && (
+          <button
+            className="tb"
+            aria-label={split ? 'Close split view' : 'Split view'}
+            title={split ? 'Close split view, keeping the page you are in' : 'Open a page beside this one  ⌥⌘\\'}
+            aria-pressed={!!split}
+            onClick={() => closeOrSplit(id, split)}
+          >
+            <Columns2 size={15} aria-hidden />
+          </button>
+        )}
         <button className="tb" aria-label={mini ? 'Show panel' : 'Minimise'} title={mini ? 'Show panel  Esc' : 'Minimise'} aria-pressed={mini} onClick={() => setMini(!mini)}>
           {mini ? <PanelBottomOpen size={15} aria-hidden /> : <PanelBottomClose size={15} aria-hidden />}
         </button>
@@ -231,6 +250,14 @@ function ViewControls({ page }: { page: boolean }) {
       )}
     </>
   )
+}
+
+/** Split view on: pick a page to show beside. Off: keep the side you were working in. */
+function closeOrSplit(id?: string, split?: string) {
+  if (!id) return
+  if (!split) return useUI.getState().setBeside(true)
+  const keep = useUI.getState().activePage === split ? split : id
+  goExact(`/page/${keep}`)
 }
 
 /** The panel fills the window, and the browser goes full screen where it can. */

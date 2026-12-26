@@ -9,12 +9,20 @@ import { DrawTools, hits, SIZES, StrokePath, usePen, type Stroke } from './drawi
    x is measured from the page's centre line and y from the top of the writing area, in pixels,
    so ink stays put beside its text when the window is resized. */
 
-export const useInkMode = create<{ on: boolean; set: (on: boolean) => void }>((set) => ({ on: false, set: (on) => set({ on }) }))
+/** The page being drawn on, if any. With two pages open side by side, only one draws at a time. */
+export const useInkMode = create<{ page: string | null; set: (page: string | null) => void }>((set) => ({ page: null, set: (page) => set({ page }) }))
+/** Turns drawing on or off for one page; turning it off leaves another page's drawing alone. */
+export function setInk(page: string, on: boolean) {
+  const st = useInkMode.getState()
+  if (on) st.set(page)
+  else if (st.page === page) st.set(null)
+}
 
 const PX = 0.7 // block sizes are in 1000-wide units; a page column is about 700 pixels
 const ERASE_R = 8
 
 export interface PageInkState {
+  pageId: string
   strokes: Stroke[]
   canUndo: boolean
   canRedo: boolean
@@ -60,6 +68,7 @@ export function usePageInk(pageId: string): PageInkState {
   }
 
   return {
+    pageId,
     strokes,
     canUndo: past.current.length > 0,
     canRedo: future.current.length > 0,
@@ -86,7 +95,7 @@ export function usePageInk(pageId: string): PageInkState {
 
 /** The ink tools that take the formatting toolbar's place while you draw. */
 export function InkTools({ ink }: { ink: PageInkState }) {
-  const setOn = useInkMode((s) => s.set)
+  const setOn = (on: boolean) => setInk(ink.pageId, on)
   return (
     <DrawTools
       className="toolbar ink-tools"
@@ -164,8 +173,8 @@ type Drag =
 /** The layer itself: shows the ink always, and takes the pointer only while drawing is on.
     Pen strokes can be clicked even while typing, to select them. */
 export function PageInkLayer({ ink, docRef }: { ink: PageInkState; docRef: React.RefObject<HTMLDivElement | null> }) {
-  const on = useInkMode((s) => s.on)
-  const setOn = useInkMode((s) => s.set)
+  const on = useInkMode((s) => s.page === ink.pageId)
+  const setOn = useCallback((v: boolean) => setInk(ink.pageId, v), [ink.pageId])
   const pen = usePen()
   const svgRef = useRef<SVGSVGElement>(null)
   // Page zoom scales the text and this layer alike; strokes keep page units, so they stay put on the text.
