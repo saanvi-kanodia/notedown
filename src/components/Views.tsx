@@ -213,6 +213,8 @@ export function HomeView({ tree }: { tree: Tree }) {
               </button>
             )}
           </div>
+        ) : mobile ? (
+          <h1 className="sr-only">Home</h1>
         ) : (
           <div className="view-head">
             <h1>Home</h1>
