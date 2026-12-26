@@ -44,6 +44,55 @@ export function useIsMobile(): boolean {
   )
 }
 
+let scrollHidden = false
+let lastScrollY = typeof window !== 'undefined' ? window.scrollY : 0
+const scrollListeners = new Set<() => void>()
+let scrollWired = false
+
+function wireScrollHide() {
+  if (scrollWired || typeof window === 'undefined') return
+  scrollWired = true
+  const notify = () => scrollListeners.forEach((fn) => fn())
+  window.addEventListener(
+    'scroll',
+    () => {
+      const y = Math.max(0, window.scrollY)
+      const delta = y - lastScrollY
+      lastScrollY = y
+      let next = scrollHidden
+      if (y <= 24) next = false
+      else if (delta > 8) next = true
+      else if (delta < -6) next = false
+      if (next !== scrollHidden) {
+        scrollHidden = next
+        notify()
+      }
+    },
+    { passive: true },
+  )
+  window.addEventListener('hashchange', () => {
+    lastScrollY = Math.max(0, window.scrollY)
+    if (scrollHidden) {
+      scrollHidden = false
+      notify()
+    }
+  })
+}
+
+function subscribeScrollHide(cb: () => void) {
+  wireScrollHide()
+  scrollListeners.add(cb)
+  return () => {
+    scrollListeners.delete(cb)
+  }
+}
+
+/** True while scrolling down away from the top; resets when scrolling up or navigating. */
+export function useScrollHide(enabled = true): boolean {
+  const hidden = useSyncExternalStore(subscribeScrollHide, () => scrollHidden, () => false)
+  return enabled && hidden
+}
+
 export function go(path: string) {
   window.location.hash = path
 }

@@ -1,16 +1,61 @@
-import { ChevronRight, Columns2, FileText, GripHorizontal, House, MoreHorizontal, MoreVertical, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Settings, Trash2, X } from 'lucide-react'
+import { ChevronRight, Columns2, FileText, GripHorizontal, House, MoreHorizontal, MoreVertical, Palette, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Search, Settings, SquareCheck, SquarePen, StickyNote, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { moveToTrash, newChild, newNotebook } from '../actions'
+import { moveToTrash, newChild, newNotebook, newPage } from '../actions'
 import { canHold, moveNode, renameNode, type TreeNode } from '../db'
-import type { Tree } from '../data'
+import { setTheme, usePrefs, type Tree } from '../data'
 import { go, openBeside, useRoute, useUI } from '../store'
-import { Menu } from './Popups'
+import { backdropThumb, THEMES } from '../themes'
+import { composeNote } from './Board'
 import { Logo } from './Logo'
+import { Menu, NotebookColorDialog, type MenuItem } from './Popups'
 import { Wordmark } from './Wordmark'
+
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)
+const SEARCH_KEY = isMac ? '⌘K' : 'Ctrl+K'
+
+function useSideMenus() {
+  const prefs = usePrefs()
+  const route = useRoute()
+  const [themeMenu, setThemeMenu] = useState<HTMLElement | null>(null)
+  const [newMenu, setNewMenu] = useState<HTMLElement | null>(null)
+
+  const themeItems: (MenuItem | 'sep')[] = [
+    ...THEMES.map((t) => ({
+      label: t.name,
+      checked: t.id === prefs.theme,
+      icon: (
+        <span
+          className="theme-dot"
+          aria-hidden
+          style={
+            t.backdrops[0]
+              ? { backgroundImage: `url(${backdropThumb(t.backdrops[0].id)})` }
+              : t.id === 'dark'
+                ? { background: '#191919' }
+                : undefined
+          }
+        />
+      ),
+      run: () => void setTheme(t.id),
+    })),
+    'sep',
+    { label: 'More in Settings', icon: <Settings size={15} aria-hidden />, run: () => go('/settings') },
+  ]
+
+  const newItems: MenuItem[] = [
+    { label: 'Page', icon: <FileText size={15} aria-hidden />, run: () => void newPage(route.name === 'page' ? route.id : undefined) },
+    { label: 'Quick note', icon: <StickyNote size={15} aria-hidden />, run: () => composeNote('text') },
+    { label: 'Checklist', icon: <SquareCheck size={15} aria-hidden />, run: () => composeNote('checklist') },
+  ]
+
+  return { themeMenu, setThemeMenu, newMenu, setNewMenu, themeItems, newItems }
+}
 
 export function Sidebar({ tree, mobile = false, onNavigate }: { tree: Tree | undefined; mobile?: boolean; onNavigate?: () => void }) {
   const route = useRoute()
+  const setPalette = useUI((s) => s.setPalette)
+  const { themeMenu, setThemeMenu, newMenu, setNewMenu, themeItems, newItems } = useSideMenus()
   const notebooks = tree?.kids(null) ?? []
   const nav = () => {
     useUI.getState().setHomeFolder(null)
@@ -18,18 +63,55 @@ export function Sidebar({ tree, mobile = false, onNavigate }: { tree: Tree | und
   }
   return (
     <nav className={`side${mobile ? ' side-drawer' : ''}`} aria-label="Notebooks">
+      <div className="side-body">
       <div className="side-top">
-        <Wordmark />
         {mobile ? (
-          <button className="tb" aria-label="Close menu" title="Close menu" onClick={onNavigate}>
-            <X size={20} aria-hidden />
-          </button>
+          <>
+            <Wordmark />
+            <button className="tb" aria-label="Close menu" title="Close menu" onClick={onNavigate}>
+              <X size={20} aria-hidden />
+            </button>
+          </>
         ) : (
-          <button className="tb" aria-label="Hide sidebar" title="Hide sidebar  ⌘\" onClick={() => useUI.getState().setSide(false)}>
-            <PanelLeftClose size={17} aria-hidden />
-          </button>
+          <>
+            <div className="side-top-acts">
+              <button
+                className="tb"
+                aria-label="Theme"
+                title="Theme"
+                aria-haspopup="menu"
+                aria-expanded={!!themeMenu}
+                onClick={(e) => setThemeMenu(themeMenu ? null : e.currentTarget)}
+              >
+                <Palette size={16} aria-hidden />
+              </button>
+              <button
+                className="tb"
+                aria-label="New"
+                title="New"
+                aria-haspopup="menu"
+                aria-expanded={!!newMenu}
+                onClick={(e) => setNewMenu(newMenu ? null : e.currentTarget)}
+              >
+                <SquarePen size={16} aria-hidden />
+              </button>
+            </div>
+            <button className="tb" aria-label="Hide sidebar" title="Hide sidebar  ⌘\" onClick={() => useUI.getState().setSide(false)}>
+              <PanelLeftClose size={16} aria-hidden />
+            </button>
+          </>
         )}
       </div>
+      {!mobile && (
+        <div className="side-controls">
+          <button className="side-search" onClick={() => setPalette(true)}>
+            <span>Search notes</span>
+            <kbd>{SEARCH_KEY}</kbd>
+          </button>
+          {newMenu && <Menu anchor={newMenu} onClose={() => setNewMenu(null)} items={newItems} />}
+          {themeMenu && <Menu anchor={themeMenu} onClose={() => setThemeMenu(null)} items={themeItems} />}
+        </div>
+      )}
       <a className="nav-link" href="#/" aria-current={route.name === 'home' ? 'page' : undefined} onClick={nav}>
         <House size={16} aria-hidden />
         Home
@@ -61,6 +143,12 @@ export function Sidebar({ tree, mobile = false, onNavigate }: { tree: Tree | und
         <Settings size={16} aria-hidden />
         Settings
       </a>
+      {!mobile && (
+        <div className="side-brand">
+          <Wordmark />
+        </div>
+      )}
+      </div>
     </nav>
   )
 }
@@ -147,6 +235,7 @@ function Branch({
   const renaming = useUI((s) => s.renaming === node.id)
   const setRenaming = useUI((s) => s.setRenaming)
   const [menuAt, setMenuAt] = useState<HTMLElement | null>(null)
+  const [recoloring, setRecoloring] = useState(false)
   const kids = tree.kids(node.id)
   const hasKids = kids.length > 0
   const route = useRoute()
@@ -307,12 +396,16 @@ function Branch({
               },
             },
             { label: 'Rename', icon: <Pencil size={15} aria-hidden />, run: () => setRenaming(node.id) },
+            ...(node.kind === 'notebook'
+              ? [{ label: 'Change colour', icon: <Palette size={15} aria-hidden />, run: () => setRecoloring(true) }]
+              : []),
             ...(!mobile && besideable ? [{ label: 'Open in split view', icon: <Columns2 size={15} aria-hidden />, run: () => openBeside(node.id) }] : []),
             'sep',
             { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, currentId) },
           ]}
         />
       )}
+      {recoloring && <NotebookColorDialog node={node} onClose={() => setRecoloring(false)} />}
       {expanded && !hasKids && node.kind !== 'page' && (
         <div className="row row-empty" style={{ '--depth': depth + 1 } as React.CSSProperties}>
           <span className="twisty-gap" />
@@ -372,6 +465,8 @@ function RenameInput({ node, onDone }: { node: TreeNode; onDone: () => void }) {
 /** The sidebar folded to a slim rail: the same places as icons, and each notebook as its colour. */
 export function Rail({ tree }: { tree: Tree | undefined }) {
   const route = useRoute()
+  const setPalette = useUI((s) => s.setPalette)
+  const { themeMenu, setThemeMenu, newMenu, setNewMenu, themeItems, newItems } = useSideMenus()
   const notebooks = tree?.kids(null) ?? []
   const expand = (nbId?: string) => {
     if (nbId) useUI.getState().toggle(nbId, true)
@@ -379,6 +474,7 @@ export function Rail({ tree }: { tree: Tree | undefined }) {
   }
   return (
     <nav className="side rail" aria-label="Notebooks">
+      <div className="side-body">
       <div className="side-top">
         <a className="rail-logo" href="#/" aria-label="NoteDown, home" title="NoteDown">
           <Logo size={24} />
@@ -387,6 +483,32 @@ export function Rail({ tree }: { tree: Tree | undefined }) {
           <PanelLeftOpen size={17} aria-hidden />
         </button>
       </div>
+      <button className="nav-link" aria-label="Search notes" title="Search notes  ⌘K" onClick={() => setPalette(true)}>
+        <Search size={16} aria-hidden />
+      </button>
+      <button
+        className="nav-link"
+        aria-label="New"
+        title="New"
+        aria-haspopup="menu"
+        aria-expanded={!!newMenu}
+        onClick={(e) => setNewMenu(newMenu ? null : e.currentTarget)}
+      >
+        <SquarePen size={16} aria-hidden />
+      </button>
+      <button
+        className="nav-link"
+        aria-label="Theme"
+        title="Theme"
+        aria-haspopup="menu"
+        aria-expanded={!!themeMenu}
+        onClick={(e) => setThemeMenu(themeMenu ? null : e.currentTarget)}
+      >
+        <Palette size={16} aria-hidden />
+      </button>
+      {newMenu && <Menu anchor={newMenu} onClose={() => setNewMenu(null)} items={newItems} />}
+      {themeMenu && <Menu anchor={themeMenu} onClose={() => setThemeMenu(null)} items={themeItems} />}
+      <span className="rail-sep" aria-hidden />
       <a className="nav-link" href="#/" aria-label="Home" title="Home" aria-current={route.name === 'home' ? 'page' : undefined}>
         <House size={16} aria-hidden />
       </a>
@@ -406,6 +528,7 @@ export function Rail({ tree }: { tree: Tree | undefined }) {
       <a className="nav-link" href="#/settings" aria-label="Settings" title="Settings" aria-current={route.name === 'settings' ? 'page' : undefined}>
         <Settings size={16} aria-hidden />
       </a>
+      </div>
     </nav>
   )
 }

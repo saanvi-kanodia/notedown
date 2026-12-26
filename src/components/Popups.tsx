@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Check } from 'lucide-react'
+import { Check, Palette } from 'lucide-react'
+import { NOTEBOOK_COLORS, recolorNode, type TreeNode } from '../db'
 import { useUI } from '../store'
 
 export interface MenuItem {
@@ -206,6 +207,58 @@ export function Popover({
       }}
     >
       {children}
+    </div>,
+    document.body,
+  )
+}
+
+/** Dialog to pick a preset or custom colour for a notebook. */
+export function NotebookColorDialog({ node, onClose }: { node: TreeNode; onClose: () => void }) {
+  const [picked, setPicked] = useState(node.color ?? NOTEBOOK_COLORS[0])
+  const pick = (c: string) => {
+    setPicked(c)
+    void recolorNode(node.id, c)
+  }
+  return createPortal(
+    <div
+      className="overlay"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+    >
+      <div className="dialog nb-color-dialog" role="dialog" aria-modal="true" aria-labelledby="nb-color-title">
+        <h2 id="nb-color-title">Notebook colour</h2>
+        <p>{node.title || 'Untitled'}</p>
+        <div className="nb-color-grid" role="radiogroup" aria-label="Notebook colour">
+          {NOTEBOOK_COLORS.map((c) => (
+            <button
+              key={c}
+              role="radio"
+              aria-checked={picked.toLowerCase() === c.toLowerCase()}
+              aria-label={`Colour ${c}`}
+              className="nb-color-swatch"
+              style={{ background: c }}
+              onClick={() => pick(c)}
+            >
+              {picked.toLowerCase() === c.toLowerCase() && <Check size={16} strokeWidth={2.5} aria-hidden />}
+            </button>
+          ))}
+          <label className="nb-color-custom" title="Custom colour">
+            <input
+              type="color"
+              value={picked}
+              aria-label="Custom colour"
+              onChange={(e) => pick(e.target.value)}
+            />
+            <Palette size={15} aria-hidden />
+            <span>Custom</span>
+          </label>
+        </div>
+        <div className="actions">
+          <button className="ink" onClick={onClose}>
+            Done
+          </button>
+        </div>
+      </div>
     </div>,
     document.body,
   )

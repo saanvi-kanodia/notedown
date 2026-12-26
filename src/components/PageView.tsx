@@ -10,7 +10,7 @@ import { PageEditor, type SaveState } from '../editor/Editor'
 import { useFind } from '../editor/find'
 import { useInkMode } from '../editor/pageink'
 import { usePen } from '../editor/drawing'
-import { go, goExact, useIsMobile, usePageZoom, useUI } from '../store'
+import { go, goExact, useIsMobile, usePageZoom, useScrollHide, useUI } from '../store'
 import { Menu } from './Popups'
 
 const PAPERS: { id: Paper; label: string; icon: React.ReactNode }[] = [
@@ -87,6 +87,7 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
   const inking = useInkMode((s) => s.page === node.id)
   // On mobile, pages open in clean reading mode by default; only a brand-new blank page starts in edit mode.
   const [editing, setEditing] = useState(() => !node.title && Date.now() - node.createdAt < 5000)
+  const fabHidden = useScrollHide(mobile && !editing && !inking)
   const [showInfo, setShowInfo] = useState(false)
   // The page that opens last is the one you are working in, until you click the other.
   useEffect(() => {
@@ -283,7 +284,14 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
         />
       )}
       {mobile && !editing && !inking && (
-        <button className="m-fab" aria-label="Edit page" title="Edit page" onClick={startMobileEdit}>
+        <button
+          className={`m-fab${fabHidden ? ' hidden' : ''}`}
+          aria-label="Edit page"
+          title="Edit page"
+          aria-hidden={fabHidden || undefined}
+          tabIndex={fabHidden ? -1 : undefined}
+          onClick={startMobileEdit}
+        >
           <Pencil size={22} aria-hidden />
         </button>
       )}

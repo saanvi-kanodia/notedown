@@ -39,7 +39,7 @@ import {
   useNotes,
   type Draft,
 } from '../notes'
-import { go, useIsMobile, useUI } from '../store'
+import { go, useIsMobile, useScrollHide, useUI } from '../store'
 import { Menu, Popover } from './Popups'
 import { edited } from './Views'
 
@@ -71,6 +71,7 @@ export function BoardView({ archive }: { archive: boolean }) {
   const [filter, setFilter] = useState<string | null>(null)
   const [editLabels, setEditLabels] = useState(false)
   const [fabMenu, setFabMenu] = useState<HTMLElement | null>(null)
+  const fabHidden = useScrollHide(mobile && !archive && !fabMenu)
   const activeFilter = filter && labels.includes(filter) ? filter : null
 
   const startMobileNote = useCallback(
@@ -155,8 +156,10 @@ export function BoardView({ archive }: { archive: boolean }) {
       {mobile && !archive && (
         <>
           <button
-            className="m-fab"
+            className={`m-fab${fabHidden ? ' hidden' : ''}`}
             aria-label="New quick note"
+            aria-hidden={fabHidden || undefined}
+            tabIndex={fabHidden ? -1 : undefined}
             aria-haspopup="menu"
             aria-expanded={!!fabMenu}
             onClick={(e) => setFabMenu(fabMenu ? null : e.currentTarget)}

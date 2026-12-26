@@ -24,6 +24,7 @@ import { LinkOpen } from './linkopen'
 import { addSticky, StickyLayer } from './stickies'
 import { Callout, imageToDataUrl, PageLink } from './nodes'
 import { pickImage, SlashCommand } from './slash'
+import { isDarkTheme, sanitizePastedHtml, upgradeDocColors } from './colors'
 import { MobileEditTopBar, MobileFormatSheet, MobileInsertSheet, MobileQuickFormatBar, type ColorTab, type MobileSheet } from './MobileEditorUI'
 
 
@@ -78,6 +79,7 @@ const EDITOR_PROPS = {
   attributes: { 'aria-label': 'Page content', spellcheck: 'true' },
   scrollMargin: { top: 200, bottom: 80, left: 0, right: 0 },
   scrollThreshold: { top: 200, bottom: 80, left: 0, right: 0 },
+  transformPastedHTML: sanitizePastedHtml,
 }
 
 const countWords = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0)
@@ -158,7 +160,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
   const editor = useEditor({
     extensions,
     editable: !mobile || editing,
-    content: typeof initialContent === "string" ? initialContent : upgradeColors(initialContent),
+    content: typeof initialContent === 'string' ? initialContent : upgradeDocColors(initialContent),
     editorProps: EDITOR_PROPS,
     onCreate: ({ editor }) => {
       // Google fonts used on this page come in with it.
@@ -312,24 +314,6 @@ const blockTypes = [
   { label: 'Code', test: (e: TEditor) => e.isActive('codeBlock'), run: (e: TEditor) => e.chain().focus().toggleCodeBlock().run() },
 ]
 
-/** Pages coloured before the theme tokens stored fixed hex values: map them to their tokens on load. */
-const OLD_COLORS: Record<string, string> = {
-  '#7a7a7a': 'var(--tc-grey)', '#c4372b': 'var(--tc-red)', '#c76a12': 'var(--tc-orange)',
-  '#2f7d32': 'var(--tc-green)', '#2d63b8': 'var(--tc-blue)', '#7a4cc2': 'var(--tc-purple)',
-}
-function upgradeColors(doc: JSONContent | null): JSONContent | null {
-  if (!doc) return doc
-  const walk = (n: JSONContent): JSONContent => ({
-    ...n,
-    marks: n.marks?.map((m) => {
-      const c = m.attrs?.color
-      return m.type === 'textStyle' && typeof c === 'string' && OLD_COLORS[c.toLowerCase()] ? { ...m, attrs: { ...m.attrs, color: OLD_COLORS[c.toLowerCase()] } } : m
-    }),
-    content: n.content?.map(walk),
-  })
-  return walk(doc)
-}
-
 /** Text colours are theme tokens too: each theme tunes every colour to read on its own panel. */
 const textColors = [
   { label: 'Default', value: null },
@@ -375,29 +359,56 @@ function startInk(pageId: string) {
 
 function Toolbar({ editor, pageId }: { editor: TEditor; pageId: string }) {
   const [hl, setHl] = useState(lastHighlight)
+  const [editorFocused, setEditorFocused] = useState(() => editor.isFocused)
+  const [barFocused, setBarFocused] = useState(false)
+  const [menu, setMenu] = useState<{ at: HTMLElement; items: (MenuItem | MenuHeading | 'sep')[] } | null>(null)
+
+  useEffect(() => {
+    const onFocus = () => setEditorFocused(true)
+    const onBlur = () => setEditorFocused(false)
+    editor.on('focus', onFocus)
+    editor.on('blur', onBlur)
+    return () => {
+      editor.off('focus', onFocus)
+      editor.off('blur', onBlur)
+    }
+  }, [editor])
+
   const s = useEditorState({
     editor,
-    selector: ({ editor: e }) => ({
-      block: blockTypes.find((b) => b.test(e))?.label ?? 'Normal text',
-      bold: e.isActive('bold'),
-      italic: e.isActive('italic'),
-      underline: e.isActive('underline'),
-      strike: e.isActive('strike'),
-      highlight: e.isActive('highlight'),
-      highlightColor: (e.getAttributes('highlight').color as string | undefined) ?? null,
-      link: e.isActive('link'),
-      bullet: e.isActive('bulletList'),
-      ordered: e.isActive('orderedList'),
-      task: e.isActive('taskList'),
-      align: e.isActive({ textAlign: 'center' }) ? 'center' : e.isActive({ textAlign: 'right' }) ? 'right' : 'left',
-      color: (e.getAttributes('textStyle').color as string | undefined) ?? null,
-      fontFamily: (e.getAttributes('textStyle').fontFamily as string | undefined) ?? null,
-      fontSize: (e.getAttributes('textStyle').fontSize as string | undefined) ?? null,
-      canUndo: e.can().undo(),
-      canRedo: e.can().redo(),
-    }),
+    selector: ({ editor: e }) => {
+      const sel = e.state.selection
+      const isNodeSel = 'node' in sel
+      const hasSelection = !sel.empty && !isNodeSel
+      const isEmptyBlock = sel.empty && sel.$from.parent.isTextblock && sel.$from.parent.content.size === 0 && !e.isActive('codeBlock')
+      return {
+        hasSelection,
+        isEmptyBlock,
+        block: blockTypes.find((b) => b.test(e))?.label ?? 'Normal text',
+        bold: e.isActive('bold'),
+        italic: e.isActive('italic'),
+        underline: e.isActive('underline'),
+        strike: e.isActive('strike'),
+        highlight: e.isActive('highlight'),
+        highlightColor: (e.getAttributes('highlight').color as string | undefined) ?? null,
+        link: e.isActive('link'),
+        bullet: e.isActive('bulletList'),
+        ordered: e.isActive('orderedList'),
+        task: e.isActive('taskList'),
+        align: e.isActive({ textAlign: 'center' }) ? 'center' : e.isActive({ textAlign: 'right' }) ? 'right' : 'left',
+        color: (e.getAttributes('textStyle').color as string | undefined) ?? null,
+        fontFamily: (e.getAttributes('textStyle').fontFamily as string | undefined) ?? null,
+        fontSize: (e.getAttributes('textStyle').fontSize as string | undefined) ?? null,
+        canUndo: e.can().undo(),
+        canRedo: e.can().redo(),
+      }
+    },
   })
-  const [menu, setMenu] = useState<{ at: HTMLElement; items: (MenuItem | MenuHeading | 'sep')[] } | null>(null)
+
+  // Show only on an empty new block or when text is selected.
+  const visible = (s.hasSelection || s.isEmptyBlock) && (editorFocused || barFocused || menu !== null)
+  if (!visible) return null
+
   const c = () => editor.chain().focus()
 
   const openMenu = (e: React.MouseEvent<HTMLElement>, items: (MenuItem | MenuHeading | 'sep')[]) => setMenu(menu ? null : { at: e.currentTarget, items })
@@ -451,7 +462,18 @@ function Toolbar({ editor, pageId }: { editor: TEditor; pageId: string }) {
   const AlignIcon = s.align === 'center' ? AlignCenter : s.align === 'right' ? AlignRight : AlignLeft
 
   return (
-    <div role="toolbar" aria-label="Formatting" className="toolbar">
+    <div
+      role="toolbar"
+      aria-label="Formatting"
+      className="toolbar top-toolbar"
+      onMouseDown={(e) => {
+        if (!(e.target as HTMLElement).closest('input')) e.preventDefault()
+      }}
+      onFocus={() => setBarFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setBarFocused(false)
+      }}
+    >
       <button className="tb" aria-label="Undo" title="Undo  ⌘Z" disabled={!s.canUndo} onClick={() => c().undo().run()}>
         <Undo2 size={16} aria-hidden />
       </button>
@@ -530,10 +552,10 @@ function Toolbar({ editor, pageId }: { editor: TEditor; pageId: string }) {
         onClick={(e) =>
           openMenu(
             e,
-            // White on the White theme and black on Space would vanish, so those two are left out there.
+            // White on light themes and Black on dark themes would vanish, so each is hidden where it cannot read.
             textColors.filter((t) => {
-              const th = document.documentElement.dataset.theme ?? 'forest'
-              return !(t.label === 'White' && th === 'white') && !(t.label === 'Black' && (th === 'space' || th === 'ocean' || th === 'dark'))
+              const dark = isDarkTheme(document.documentElement.dataset.theme ?? 'forest')
+              return !(t.label === 'White' && !dark) && !(t.label === 'Black' && dark)
             }).map((t) => ({
               label: t.label,
               icon: <span className="tc-swatch" style={{ color: t.value ?? 'var(--ink)' }}>A</span>,

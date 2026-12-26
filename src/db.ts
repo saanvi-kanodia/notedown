@@ -171,6 +171,21 @@ export async function renameNode(id: string, title: string) {
   await db.nodes.update(id, { title, updatedAt: Date.now() })
 }
 
+/** Updates a notebook's (or section's) colour; keeps child sections that used the notebook's old colour in sync. */
+export async function recolorNode(id: string, color: string) {
+  await db.transaction('rw', db.nodes, async () => {
+    const node = await db.nodes.get(id)
+    if (!node) return
+    const prev = node.color
+    await db.nodes.update(id, { color })
+    if (node.kind === 'notebook') {
+      await db.nodes
+        .filter((n) => n.parentId === id && n.kind === 'section' && (!n.color || n.color === prev))
+        .modify({ color })
+    }
+  })
+}
+
 export async function trashNode(id: string) {
   await db.nodes.update(id, { trashedAt: Date.now() })
 }
