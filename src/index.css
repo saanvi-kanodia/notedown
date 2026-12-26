@@ -415,7 +415,6 @@ svg.lucide { flex: none; }
   color: var(--side-ink); text-shadow: var(--side-shadow);
 }
 .side.rail { width: 56px; align-items: center; padding: 4px 8px 12px; }
-.rail .side-top { justify-content: center; }
 .rail .nav-link { justify-content: center; width: 36px; min-height: 34px; padding: 0; border: 0; background: none; }
 .rail .nav-link:hover { background: var(--side-hover); }
 .rail .nav-link[aria-current='page'] { background: var(--side-selected); }
@@ -424,11 +423,18 @@ svg.lucide { flex: none; }
 .side-top .tb { color: var(--side-muted); }
 .wordmark {
   flex: none; display: flex; align-items: center; height: 100%; padding: 0 8px; color: var(--side-strong); text-decoration: none;
-  font-family: var(--font-serif); font-size: 26px; line-height: 1; letter-spacing: -0.015em;
+  font-family: var(--font-serif); font-size: 23px; line-height: 1; letter-spacing: -0.015em;
 }
 .wordmark .wm-a { font-weight: 650; }
 .wordmark .wm-b { font-weight: 400; }
 .side .wordmark:hover { color: var(--side-strong); }
+/* The mark: a page sharpened like a pencil. Its lead takes the surrounding text colour. */
+:root { --logo-body: #9d86f5; --logo-wood: #f8e3a1; }
+.logo { flex: none; display: block; }
+.wordmark .logo { margin-right: 7px; }
+.rail .side-top { flex-direction: column; justify-content: center; gap: 6px; height: auto; padding: 14px 0 4px; }
+.rail-logo { display: grid; place-items: center; width: 36px; height: 32px; border-radius: 8px; color: var(--side-strong); }
+.rail-logo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* Halftone: once the dots are drawn they replace the letters; before that, and without scripting, the letters show. */
 .wordmark .wm-dots { display: none; }
 .wordmark.halftone .wm-dots { display: block; }

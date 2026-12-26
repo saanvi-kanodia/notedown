@@ -5,6 +5,7 @@ import { canHold, moveNode, renameNode, type TreeNode } from '../db'
 import type { Tree } from '../data'
 import { go, openBeside, useRoute, useUI } from '../store'
 import { Menu } from './Popups'
+import { Logo } from './Logo'
 import { Wordmark } from './Wordmark'
 
 export function Sidebar({ tree }: { tree: Tree | undefined }) {
@@ -304,6 +305,9 @@ export function Rail({ tree }: { tree: Tree | undefined }) {
   return (
     <nav className="side rail" aria-label="Notebooks">
       <div className="side-top">
+        <a className="rail-logo" href="#/" aria-label="NoteDown, home" title="NoteDown">
+          <Logo size={24} />
+        </a>
         <button className="tb" aria-label="Show sidebar" title="Show sidebar  ⌘\" onClick={() => expand()}>
           <PanelLeftOpen size={17} aria-hidden />
         </button>

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { Logo } from './Logo'
 
 /* The NoteDown wordmark in halftone: the letters are drawn once out of sight, then rebuilt from dots on a
    slanted screen. Dots are full on the left and shrink across the word, so "Note" reads solid and "Down"
@@ -117,6 +118,7 @@ export function Wordmark() {
 
   return (
     <a ref={link} className={`wordmark${drawn ? ' halftone' : ''}`} href="#/" aria-label="NoteDown, home">
+      <Logo size={24} />
       <span className="wm-a">Note</span>
       <span className="wm-b">Down</span>
       <canvas ref={canvas} className="wm-dots" aria-hidden />
