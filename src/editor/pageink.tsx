@@ -218,7 +218,7 @@ export function PageInkLayer({ ink, docRef }: { ink: PageInkState; docRef: React
   const need = Math.ceil(lowest + (on ? 480 : 48))
   useLayoutEffect(() => {
     const doc = docRef.current
-    if (doc) doc.style.minHeight = `${need}px`
+    if (doc) doc.style.setProperty('--ink-need', `${need}px`)
   }, [need, docRef])
 
   const removeSelected = () => {

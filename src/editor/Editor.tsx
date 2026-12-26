@@ -11,7 +11,7 @@ import { EditorContent, useEditor, useEditorState, type Editor as TEditor, type 
 import { StarterKit } from '@tiptap/starter-kit'
 import { common, createLowlight } from 'lowlight'
 import {
-  AlignCenter, AlignLeft, AlignRight, ChevronDown, Highlighter, ImageIcon, Link2, List, ListChecks, ListOrdered, Minus, PenLine, Plus, Redo2, Table, Undo2,
+  AlignCenter, AlignLeft, AlignRight, ChevronDown, Highlighter, ImageIcon, Link2, List, ListChecks, ListOrdered, Minus, PenLine, Plus, Redo2, Table, Undo2, StickyNote,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Menu, type MenuHeading, type MenuItem } from '../components/Popups'
@@ -20,6 +20,7 @@ import { Drawing, usePen } from './drawing'
 import { FindBar, FindReplace, useFind } from './find'
 import { InkTools, PageInkLayer, useInkMode, usePageInk } from './pageink'
 import { PageImage } from './image'
+import { addSticky, StickyLayer } from './stickies'
 import { Callout, imageToDataUrl, PageLink } from './nodes'
 import { pickImage, SlashCommand } from './slash'
 
@@ -192,6 +193,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
         <EditorContent editor={editor} />
       </div>
       <PageInkLayer ink={ink} docRef={docRef} />
+      <StickyLayer pageId={pageId} docRef={docRef} />
     </>
   )
 }
@@ -511,6 +513,9 @@ function Toolbar({ editor }: { editor: TEditor }) {
       </button>
       <button className="tb" aria-label="Draw on the page" title="Draw on the page" onClick={startInk}>
         <PenLine size={16} aria-hidden />
+      </button>
+      <button className="tb" aria-label="Sticky note" title="Sticky note" onClick={() => addSticky()}>
+        <StickyNote size={16} aria-hidden />
       </button>
       <button
         className="tb"

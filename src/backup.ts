@@ -1,4 +1,4 @@
-import { db, type Doc, type FileRow, type PageInk, type QuickNote, type TreeNode } from './db'
+import { db, type Doc, type FileRow, type PageInk, type QuickNote, type Sticky, type TreeNode } from './db'
 import { go, useUI } from './store'
 
 const APP = 'notedown'
@@ -12,6 +12,7 @@ interface Backup {
   docs: Doc[]
   notes: QuickNote[]
   inks: PageInk[]
+  stickies: Sticky[]
   settings: { key: string; value: unknown }[]
   /** Photos you added, as data URLs, so the file is plain text. */
   files: (Omit<FileRow, 'blob'> & { data: string })[]
@@ -27,11 +28,12 @@ const toDataUrl = (b: Blob) =>
 
 /** Saves everything (pages, ink, quick notes, settings, your photo) as one file in Downloads. */
 export async function exportBackup() {
-  const [nodes, docs, notes, inks, settings, files] = await Promise.all([
+  const [nodes, docs, notes, inks, stickies, settings, files] = await Promise.all([
     db.nodes.toArray(),
     db.docs.toArray(),
     db.notes.toArray(),
     db.inks.toArray(),
+    db.stickies.toArray(),
     db.settings.toArray(),
     db.files.toArray(),
   ])
@@ -43,6 +45,7 @@ export async function exportBackup() {
     docs,
     notes,
     inks,
+    stickies,
     settings,
     files: await Promise.all(files.map(async ({ blob, ...rest }) => ({ ...rest, data: await toDataUrl(blob) }))),
   }
@@ -67,7 +70,7 @@ function readBackup(text: string): Backup {
   }
   if (b?.app !== APP || !Array.isArray(b.nodes) || !Array.isArray(b.docs)) throw new Error('This file is not a NoteDown backup.')
   if ((b.version ?? 0) > VERSION) throw new Error('This backup is from a newer NoteDown. Update this copy first.')
-  return { notes: [], inks: [], settings: [], files: [], ...b } as Backup
+  return { notes: [], inks: [], stickies: [], settings: [], files: [], ...b } as Backup
 }
 
 /** Reads a backup file, asks first, then replaces everything in this browser with it. */
@@ -87,13 +90,14 @@ export async function importBackup(file: File) {
     confirm: 'Replace',
     onConfirm: async () => {
       const files: FileRow[] = await Promise.all(b.files.map(async ({ data, ...rest }) => ({ ...rest, blob: await (await fetch(data)).blob() })))
-      await db.transaction('rw', [db.nodes, db.docs, db.notes, db.inks, db.settings, db.files], async () => {
-        await Promise.all([db.nodes.clear(), db.docs.clear(), db.notes.clear(), db.inks.clear(), db.settings.clear(), db.files.clear()])
+      await db.transaction('rw', [db.nodes, db.docs, db.notes, db.inks, db.stickies, db.settings, db.files], async () => {
+        await Promise.all([db.nodes.clear(), db.docs.clear(), db.notes.clear(), db.inks.clear(), db.stickies.clear(), db.settings.clear(), db.files.clear()])
         await Promise.all([
           db.nodes.bulkAdd(b.nodes),
           db.docs.bulkAdd(b.docs),
           db.notes.bulkAdd(b.notes),
           db.inks.bulkAdd(b.inks),
+          db.stickies.bulkAdd(b.stickies),
           db.settings.bulkAdd(b.settings),
           db.files.bulkAdd(files),
         ])

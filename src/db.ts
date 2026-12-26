@@ -63,6 +63,22 @@ export const NOTE_COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 
 export type NoteColor = (typeof NOTE_COLORS)[number]
 
 /** Ink drawn straight on a page, kept apart from the page's text. Strokes are in page pixels. */
+export const STICKY_COLORS = ['yellow', 'pink', 'green', 'blue', 'orange', 'purple'] as const
+export type StickyColor = (typeof STICKY_COLORS)[number]
+
+/** A sticky note on a page. x is from the page's centre line, y from the top of the writing, in page pixels. */
+export interface Sticky {
+  id: string
+  pageId: string
+  x: number
+  y: number
+  w: number
+  h: number
+  color: StickyColor
+  text: string
+  createdAt: number
+}
+
 export interface PageInk {
   id: string
   strokes: unknown[]
@@ -81,6 +97,7 @@ class NoteDB extends Dexie {
   settings!: Table<Setting, string>
   notes!: Table<QuickNote, string>
   inks!: Table<PageInk, string>
+  stickies!: Table<Sticky, string>
 
   constructor() {
     super('notedown')
@@ -92,6 +109,7 @@ class NoteDB extends Dexie {
     })
     this.version(2).stores({ notes: 'id, createdAt' })
     this.version(3).stores({ inks: 'id' })
+    this.version(4).stores({ stickies: 'id, pageId' })
   }
 }
 
@@ -185,10 +203,11 @@ export function descendantsOf(id: string, all: TreeNode[]) {
 export async function purgeNode(id: string) {
   const all = await db.nodes.toArray()
   const ids = [id, ...descendantsOf(id, all).map((n) => n.id)]
-  await db.transaction('rw', db.nodes, db.docs, db.inks, async () => {
+  await db.transaction('rw', [db.nodes, db.docs, db.inks, db.stickies], async () => {
     await db.nodes.bulkDelete(ids)
     await db.docs.bulkDelete(ids)
     await db.inks.bulkDelete(ids)
+    await db.stickies.where('pageId').anyOf(ids).delete()
   })
 }
 
