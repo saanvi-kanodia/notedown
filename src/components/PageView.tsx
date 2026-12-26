@@ -1,6 +1,6 @@
 import type { Editor, JSONContent } from '@tiptap/react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlignJustify, ArrowLeft, Blend, Check, Columns2, FilePlus2, Grid3x3, Grip, Info, MoreHorizontal, MoreVertical, PenLine, Pencil, Search, Square, Trash2, X } from 'lucide-react'
+import { AlignJustify, ArrowLeft, Blend, Check, Columns2, Download, FileCode2, FilePlus2, FileText, Grid3x3, Grip, Info, MoreHorizontal, MoreVertical, PenLine, Pencil, Search, Square, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { moveToTrash, newChild } from '../actions'
@@ -11,6 +11,7 @@ import { useFind } from '../editor/find'
 import { useInkMode } from '../editor/pageink'
 import { usePen } from '../editor/drawing'
 import { go, goExact, useIsMobile, usePageZoom, useScrollHide, useUI } from '../store'
+import { exportPage, type ExportFormat } from '../export'
 import { Menu } from './Popups'
 
 const PAPERS: { id: Paper; label: string; icon: React.ReactNode }[] = [
@@ -134,10 +135,24 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
   const currentTheme = document.documentElement.dataset.theme ?? 'forest'
   const isPlainTheme = currentTheme === 'white' || currentTheme === 'dark'
 
+  const download = (format: ExportFormat) => {
+    const live = editorRef.current && !editorRef.current.isDestroyed ? editorRef.current.getJSON() : content
+    void exportPage(node, format, live, tree.byId)
+  }
+
+  const exportItems = [
+    { heading: 'Download' },
+    { label: 'Download as PDF', icon: <Download size={15} aria-hidden />, run: () => download('pdf') },
+    { label: 'Download as Markdown', icon: <FileText size={15} aria-hidden />, run: () => download('markdown') },
+    { label: 'Download as HTML', icon: <FileCode2 size={15} aria-hidden />, run: () => download('html') },
+  ]
+
   const mobileMenuItems = [
     { label: 'Find in page', icon: <Search size={15} aria-hidden />, run: () => useFind.getState().show(node.id, false, '') },
     { label: 'Draw on page', icon: <PenLine size={15} aria-hidden />, run: startInkMode },
     { label: 'New subpage', icon: <FilePlus2 size={15} aria-hidden />, run: () => void newChild(node) },
+    'sep' as const,
+    ...exportItems,
     'sep' as const,
     { heading: 'Paper' },
     ...PAPERS.map((p) => ({
@@ -277,6 +292,8 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
               : [
                   { label: 'New subpage', icon: <FilePlus2 size={15} aria-hidden />, run: () => void newChild(node) },
                   ...(other ? [] : [{ label: 'Open a page beside this', icon: <Columns2 size={15} aria-hidden />, run: () => useUI.getState().setBeside(true) }]),
+                  'sep',
+                  ...exportItems,
                   'sep',
                   { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, node.id) },
                 ]

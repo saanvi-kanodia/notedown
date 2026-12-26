@@ -1,4 +1,4 @@
-import { ChevronRight, Columns2, FileText, GripHorizontal, House, MoreHorizontal, MoreVertical, Palette, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Search, Settings, SquareCheck, SquarePen, StickyNote, Trash2, X } from 'lucide-react'
+import { ChevronRight, Columns2, Download, FileCode2, FileText, GripHorizontal, House, MoreHorizontal, MoreVertical, Palette, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Search, Settings, SquareCheck, SquarePen, StickyNote, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { moveToTrash, newChild, newNotebook, newPage } from '../actions'
@@ -7,6 +7,7 @@ import { setTheme, usePrefs, type Tree } from '../data'
 import { go, openBeside, useRoute, useUI } from '../store'
 import { backdropThumb, THEMES } from '../themes'
 import { composeNote } from './Board'
+import { exportPage } from '../export'
 import { Logo } from './Logo'
 import { Menu, NotebookColorDialog, type MenuItem } from './Popups'
 import { Wordmark } from './Wordmark'
@@ -400,6 +401,15 @@ function Branch({
               ? [{ label: 'Change colour', icon: <Palette size={15} aria-hidden />, run: () => setRecoloring(true) }]
               : []),
             ...(!mobile && besideable ? [{ label: 'Open in split view', icon: <Columns2 size={15} aria-hidden />, run: () => openBeside(node.id) }] : []),
+            ...(node.kind === 'page'
+              ? [
+                  'sep' as const,
+                  { heading: 'Download' },
+                  { label: 'Download as PDF', icon: <Download size={15} aria-hidden />, run: () => void exportPage(node, 'pdf', undefined, tree.byId) },
+                  { label: 'Download as Markdown', icon: <FileText size={15} aria-hidden />, run: () => void exportPage(node, 'markdown', undefined, tree.byId) },
+                  { label: 'Download as HTML', icon: <FileCode2 size={15} aria-hidden />, run: () => void exportPage(node, 'html', undefined, tree.byId) },
+                ]
+              : []),
             'sep',
             { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, currentId) },
           ]}

@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowDown, ArrowLeft, Check, Download, FileText, Folder, FolderPlus, LayoutGrid, List, MoreVertical, Notebook, Palette, Pencil, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, Check, Download, FileCode2, FileText, Folder, FolderPlus, LayoutGrid, List, MoreVertical, Notebook, Palette, Pencil, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { exportBackup, importBackup } from '../backup'
 import { useEffect, useRef, useState } from 'react'
@@ -10,6 +10,7 @@ import { currentBackdrop, setBackdrop, setTheme, useCustomBackdropUrl, usePrefs,
 import { go, useIsMobile, useUI } from '../store'
 import { backdropThumb, THEMES, type PageFont, type Theme } from '../themes'
 import { deleteNoteForever, restoreNote, useTrashedNotes } from '../notes'
+import { exportPage } from '../export'
 import { Menu, NotebookColorDialog } from './Popups'
 
 const dateFmt = (t: number) =>
@@ -526,6 +527,15 @@ export function HomeView({ tree }: { tree: Tree }) {
               ? [{ label: 'Change colour', icon: <Palette size={15} aria-hidden />, run: () => setColorNode(cardMenu.node) }]
               : []),
             { label: 'Rename', icon: <Pencil size={15} aria-hidden />, run: () => setRenamingNode(cardMenu.node) },
+            ...(cardMenu.node.kind === 'page'
+              ? [
+                  'sep' as const,
+                  { heading: 'Download' },
+                  { label: 'Download as PDF', icon: <Download size={15} aria-hidden />, run: () => void exportPage(cardMenu.node, 'pdf', undefined, tree.byId) },
+                  { label: 'Download as Markdown', icon: <FileText size={15} aria-hidden />, run: () => void exportPage(cardMenu.node, 'markdown', undefined, tree.byId) },
+                  { label: 'Download as HTML', icon: <FileCode2 size={15} aria-hidden />, run: () => void exportPage(cardMenu.node, 'html', undefined, tree.byId) },
+                ]
+              : []),
             'sep',
             { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(cardMenu.node) },
           ]}
