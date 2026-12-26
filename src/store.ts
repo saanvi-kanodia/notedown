@@ -104,9 +104,11 @@ interface UI {
   /** The centre panel fills the screen: no sidebar, no top bar. */
   full: boolean
   setFull: (on: boolean) => void
-  /** How large a page reads, 0.5 to 2, kept on this device. */
+  /** How large a page reads, 0.5 to 2, kept on this device. Each page keeps its own; new pages open at the last one used. */
   zoom: number
-  setZoom: (z: number) => void
+  zooms: Record<string, number>
+  /** Zooms one page (the one you are working in, if none is named). Pages open beside it keep theirs. */
+  setZoom: (z: number, page?: string | null) => void
   /** The centre panel is tucked away so the background shows. */
   mini: boolean
   setMini: (on: boolean) => void
@@ -135,6 +137,17 @@ const savedExpanded = (() => {
   }
 })()
 
+const savedZooms = (() => {
+  try {
+    return JSON.parse(localStorage.getItem('nd-zooms') ?? '{}') as Record<string, number>
+  } catch {
+    return {}
+  }
+})()
+
+/** A page's zoom. */
+export const usePageZoom = (id: string | null | undefined) => useUI((s) => (id && s.zooms[id]) || s.zoom)
+
 let toastTimer: number | undefined
 
 export const useUI = create<UI>((set, get) => ({
@@ -159,10 +172,24 @@ export const useUI = create<UI>((set, get) => ({
   full: false,
   setFull: (on) => set({ full: on }),
   zoom: Math.min(2, Math.max(0.5, Number(localStorage.getItem('nd-zoom')) || 1)),
-  setZoom: (z) => {
+  zooms: savedZooms,
+  setZoom: (z, page) => {
     const v = Math.round(Math.min(2, Math.max(0.5, z)) * 100) / 100
+    const { zoom, zooms, activePage } = get()
+    const id = page ?? activePage
+    const next = { ...zooms }
+    // The other open page holds the zoom it shows now.
+    for (const p of openPages()) if (p !== id && next[p] === undefined) next[p] = zoom
+    if (id) {
+      delete next[id]
+      next[id] = v
+    }
+    // Remember the most recent 300 pages.
+    const keys = Object.keys(next)
+    for (const k of keys.slice(0, Math.max(0, keys.length - 300))) delete next[k]
     localStorage.setItem('nd-zoom', String(v))
-    set({ zoom: v })
+    localStorage.setItem('nd-zooms', JSON.stringify(next))
+    set({ zoom: v, zooms: next })
   },
   mini: false,
   setMini: (on) => set({ mini: on }),

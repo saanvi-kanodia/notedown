@@ -6,7 +6,7 @@ import { moveToTrash, newChild } from '../actions'
 import { db, pathOf, renameNode, type Paper, type TreeNode } from '../db'
 import type { Tree } from '../data'
 import { PageEditor, type SaveState } from '../editor/Editor'
-import { goExact, useUI } from '../store'
+import { goExact, usePageZoom, useUI } from '../store'
 import { Menu } from './Popups'
 
 const PAPERS: { id: Paper; label: string; icon: React.ReactNode }[] = [
@@ -86,6 +86,7 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
     }
   }, [node.id])
   const touch = () => useUI.getState().setActivePage(node.id)
+  const zoom = usePageZoom(node.id)
   const [save, setSave] = useState<SaveState>({ status: 'saved', at: null, words: 0 })
   const [menuAt, setMenuAt] = useState<HTMLElement | null>(null)
   const [paperAt, setPaperAt] = useState<HTMLElement | null>(null)
@@ -108,6 +109,7 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
       data-page={node.id}
       data-paper={paper === 'plain' ? undefined : paper}
       aria-label={node.title || 'Untitled'}
+      style={{ '--zoom': zoom } as React.CSSProperties}
       onPointerDownCapture={touch}
       onFocusCapture={touch}
     >

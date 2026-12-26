@@ -1,4 +1,3 @@
-import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details'
 import { FileHandler } from '@tiptap/extension-file-handler'
 import { Highlight } from '@tiptap/extension-highlight'
@@ -9,7 +8,6 @@ import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-s
 import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, Extension, useEditor, useEditorState, type Editor as TEditor, type JSONContent } from '@tiptap/react'
 import { StarterKit } from '@tiptap/starter-kit'
-import { common, createLowlight } from 'lowlight'
 import {
   AlignCenter, AlignLeft, AlignRight, ChevronDown, Highlighter, ImageIcon, Link2, List, ListChecks, ListOrdered, Minus, PenLine, Plus, Redo2, Table, Undo2, StickyNote,
 } from 'lucide-react'
@@ -20,12 +18,12 @@ import { BUILTIN_FONTS, ensureFont, ensureFontsIn, FONT_GROUPS, fontByStack, fon
 import { Drawing, usePen } from './drawing'
 import { FindBar, FindReplace, useFind } from './find'
 import { InkTools, PageInkLayer, useInkMode, usePageInk } from './pageink'
+import { CodeBlock } from './codeblock'
 import { PageImage } from './image'
 import { addSticky, StickyLayer } from './stickies'
 import { Callout, imageToDataUrl, PageLink } from './nodes'
 import { pickImage, SlashCommand } from './slash'
 
-const lowlight = createLowlight(common)
 
 export interface SaveState {
   status: 'saved' | 'saving' | 'error'
@@ -130,7 +128,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
         Details.configure({ persist: true, openWithoutDelay: true, HTMLAttributes: { class: 'details' } }),
         DetailsSummary,
         DetailsContent,
-        CodeBlockLowlight.configure({ lowlight }),
+        CodeBlock,
         Callout,
         PageLink,
         Drawing,

@@ -8,7 +8,7 @@ import { PageView } from './components/PageView'
 import { Rail, Sidebar } from './components/Sidebar'
 import { HomeView, SettingsView, TrashView } from './components/Views'
 import { currentBackdrop, setTheme, useApplyPrefs, useCustomBackdropUrl, usePrefs, useTree } from './data'
-import { go, goExact, useRoute, useUI } from './store'
+import { go, goExact, usePageZoom, useRoute, useUI } from './store'
 import { backdropThumb, backdropUrl, THEMES } from './themes'
 
 export default function App() {
@@ -158,8 +158,10 @@ export default function App() {
 }
 
 const ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
+/** Steps the zoom of the page you are working in. */
 const stepZoom = (dir: 1 | -1) => {
-  const { zoom, setZoom } = useUI.getState()
+  const { zooms, activePage, setZoom } = useUI.getState()
+  const zoom = (activePage && zooms[activePage]) || useUI.getState().zoom
   const next = dir > 0 ? ZOOMS.find((z) => z > zoom + 0.001) : [...ZOOMS].reverse().find((z) => z < zoom - 0.001)
   if (next) setZoom(next)
 }
@@ -168,12 +170,13 @@ const stepZoom = (dir: 1 | -1) => {
 function ViewControls({ page, split, id }: { page: boolean; split?: string; id?: string }) {
   const full = useUI((s) => s.full)
   const mini = useUI((s) => s.mini)
-  const zoom = useUI((s) => s.zoom)
+  // The controls show and change the page you are working in.
+  const zoom = usePageZoom(useUI((s) => s.activePage))
   const setMini = useUI((s) => s.setMini)
 
   // The page's zoom is a CSS variable, so the text and its ink scale together.
   useEffect(() => {
-    document.documentElement.style.setProperty('--zoom', String(zoom))
+    document.documentElement.style.setProperty('--zoom', String(useUI.getState().zoom))
   }, [zoom])
 
   // ⌥⌘= and ⌥⌘− zoom, ⌥⌘0 resets; a trackpad pinch over a page zooms it too. Esc brings a minimised panel back.
@@ -197,8 +200,10 @@ function ViewControls({ page, split, id }: { page: boolean; split?: string; id?:
       e.preventDefault()
       acc += e.deltaY
       if (Math.abs(acc) < 12) return
-      const { zoom, setZoom } = useUI.getState()
-      setZoom(zoom * (acc < 0 ? 1.06 : 1 / 1.06))
+      // A pinch zooms the page under the pointer.
+      const id = (e.target as HTMLElement).closest?.('.sheet[data-page]')?.getAttribute('data-page') ?? null
+      const { zoom, zooms, setZoom } = useUI.getState()
+      setZoom(((id && zooms[id]) || zoom) * (acc < 0 ? 1.06 : 1 / 1.06), id)
       acc = 0
     }
     window.addEventListener('keydown', key)

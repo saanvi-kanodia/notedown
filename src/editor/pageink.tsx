@@ -2,7 +2,7 @@ import { Check, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { db } from '../db'
-import { useUI } from '../store'
+import { usePageZoom, useUI } from '../store'
 import { DrawTools, hits, SIZES, StrokePath, usePen, type Stroke } from './drawing'
 
 /* Draw anywhere on a page: one ink layer over the whole page, saved apart from the text.
@@ -178,7 +178,7 @@ export function PageInkLayer({ ink, docRef }: { ink: PageInkState; docRef: React
   const pen = usePen()
   const svgRef = useRef<SVGSVGElement>(null)
   // Page zoom scales the text and this layer alike; strokes keep page units, so they stay put on the text.
-  const z = useUI((st) => st.zoom)
+  const z = usePageZoom(ink.pageId)
   const [box, setBox] = useState({ top: 0, width: 0, docH: 0 })
   const [live, setLive] = useState<Stroke | null>(null)
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null)

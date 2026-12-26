@@ -672,8 +672,8 @@ svg.lucide { flex: none; }
 .ProseMirror p { margin: 0; }
 .ProseMirror > * { margin: 0; }
 .ProseMirror > * + * { margin-top: 6px; }
-.ProseMirror > :is(pre, blockquote, .callout, .tableWrapper, table, [data-type='details'], hr, img, figure),
-.ProseMirror > :is(pre, blockquote, .callout, .tableWrapper, table, [data-type='details'], hr, img, figure) + * { margin-top: 14px; }
+.ProseMirror > :is(pre, .code-wrap, blockquote, .callout, .tableWrapper, table, [data-type='details'], hr, img, figure),
+.ProseMirror > :is(pre, .code-wrap, blockquote, .callout, .tableWrapper, table, [data-type='details'], hr, img, figure) + * { margin-top: 14px; }
 .ProseMirror > :is(h1, h2, h3) { margin-top: 28px; }
 .ProseMirror > h1 { margin-top: 36px; }
 .ProseMirror > :first-child { margin-top: 0; }
@@ -773,15 +773,33 @@ svg.lucide { flex: none; }
 .page-link span { border-bottom: 1px solid var(--line-strong); }
 .page-link.gone { color: var(--muted); font-weight: 400; }
 .ProseMirror-selectednode.page-link, .ProseMirror-selectednode .page-link { background: var(--selected); }
+/* Code colours: one token per kind, tuned for light panels and for Space and Ocean. */
+:root { --code-keyword: #b4235a; --code-string: #2f7d32; --code-number: #a15c00; --code-title: #2d5fb0; --code-name: #7a3eb1; --code-meta: #5c6b7a; --code-add: #2f7d32; --code-del: #b4235a; }
+:root:is([data-theme='space'], [data-theme='ocean']) { --code-keyword: #ff9ac1; --code-string: #9be3a4; --code-number: #ffc874; --code-title: #8ab8ff; --code-name: #d6b3ff; --code-meta: #9aa7b4; --code-add: #9be3a4; --code-del: #ff9ac1; }
 .hljs-comment, .hljs-quote { color: var(--muted); font-style: italic; }
-.hljs-keyword, .hljs-selector-tag, .hljs-built_in { color: #b4235a; }
-.hljs-string, .hljs-attr, .hljs-template-variable { color: #2f7d32; }
-.hljs-number, .hljs-literal, .hljs-type { color: #a15c00; }
-.hljs-title, .hljs-section, .hljs-function .hljs-title { color: #2d5fb0; }
-:root:is([data-theme='space'], [data-theme='ocean']) .hljs-keyword { color: #ff9ac1; }
-:root:is([data-theme='space'], [data-theme='ocean']) .hljs-string, :root:is([data-theme='space'], [data-theme='ocean']) .hljs-attr { color: #9be3a4; }
-:root:is([data-theme='space'], [data-theme='ocean']) .hljs-number, :root:is([data-theme='space'], [data-theme='ocean']) .hljs-literal { color: #ffc874; }
-:root:is([data-theme='space'], [data-theme='ocean']) .hljs-title { color: #8ab8ff; }
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-doctag, .hljs-operator { color: var(--code-keyword); }
+.hljs-string, .hljs-regexp, .hljs-template-variable, .hljs-template-tag, .hljs-selector-attr, .hljs-symbol { color: var(--code-string); }
+.hljs-number, .hljs-literal, .hljs-type, .hljs-subst { color: var(--code-number); }
+.hljs-title, .hljs-section, .hljs-function .hljs-title, .hljs-title.function_, .hljs-title.class_, .hljs-selector-id, .hljs-selector-class { color: var(--code-title); }
+.hljs-variable, .hljs-params, .hljs-property, .hljs-attr, .hljs-attribute, .hljs-name, .hljs-tag, .hljs-variable.language_ { color: var(--code-name); }
+.hljs-meta, .hljs-punctuation, .hljs-bullet, .hljs-link { color: var(--code-meta); }
+.hljs-addition { color: var(--code-add); }
+.hljs-deletion { color: var(--code-del); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 600; }
+/* The language picker sits in the block's top right corner, quiet until you reach for the block. */
+.code-wrap { position: relative; }
+.code-lang {
+  position: absolute; top: 6px; right: 8px; z-index: 1; height: 24px; max-width: 160px; padding: 0 6px;
+  border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted);
+  font: 12px var(--font-ui); cursor: pointer; opacity: 0.55; transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+.code-wrap:is(:hover, :focus-within) .code-lang, .code-lang:focus-visible { opacity: 1; }
+.code-lang:hover { background: var(--hover); color: var(--ink); }
+.code-lang:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.code-lang option { background: var(--pop-bg); color: var(--ink); }
+.code-wrap > pre { padding-top: 34px; }
+@media (prefers-reduced-motion: reduce) { .code-lang { transition: none; } }
 
 /* Slash menu */
 .slash { position: fixed; z-index: 40; width: 300px; max-height: 360px; overflow-y: auto; }

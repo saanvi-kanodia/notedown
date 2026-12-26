@@ -3,7 +3,6 @@ import { NodeSelection } from '@tiptap/pm/state'
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react'
 import { AlignCenter, AlignLeft, AlignRight, RotateCcw, RotateCw, Scaling, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useUI } from '../store'
 
 type Corner = 'nw' | 'ne' | 'sw' | 'se'
 type Drag =
@@ -40,7 +39,8 @@ function ImageView({ node, updateAttributes, selected, editor, getPos, deleteNod
   const [ratio, setRatio] = useState(0.66)
   const [natural, setNatural] = useState(0)
   const [drag, setDrag] = useState<Drag | null>(null)
-  const z = useUI((s) => s.zoom)
+  // The zoom of the page this picture is on.
+  const z = Number(getComputedStyle(wrap.current?.closest('.sheet') ?? document.documentElement).getPropertyValue('--zoom')) || 1
   // Lay out again when the column changes width.
   const [, relayout] = useState(0)
   useEffect(() => {

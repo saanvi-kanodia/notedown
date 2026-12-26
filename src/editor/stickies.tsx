@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { db, STICKY_COLORS, uid, type Sticky, type StickyColor } from '../db'
-import { useUI } from '../store'
+import { usePageZoom, useUI } from '../store'
 import { useInkMode } from './pageink'
 
 const W = 200
@@ -22,7 +22,7 @@ const LABEL: Record<StickyColor, string> = { yellow: 'Yellow', pink: 'Pink', gre
  */
 export function StickyLayer({ pageId, docRef }: { pageId: string; docRef: React.RefObject<HTMLDivElement | null> }) {
   const notes = useLiveQuery(() => db.stickies.where('pageId').equals(pageId).sortBy('createdAt'), [pageId])
-  const z = useUI((s) => s.zoom)
+  const z = usePageZoom(pageId)
   const inking = useInkMode((s) => s.page === pageId)
   const [box, setBox] = useState({ top: 0, width: 0 })
   const [front, setFront] = useState<string | null>(null)
