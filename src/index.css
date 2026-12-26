@@ -457,7 +457,23 @@ svg.lucide { flex: none; }
   background-image: linear-gradient(var(--paper-line) 1px, transparent 1px), linear-gradient(90deg, var(--paper-line) 1px, transparent 1px);
   background-size: 22px 22px;
 }
-.sheet[data-paper='lined'] { background-image: linear-gradient(transparent 25px, var(--paper-line) 25px); background-size: 100% 26px; }
+/* Lined paper: every line of text sits on a rule. The rules start where the writing starts (--rule-top, measured),
+   each block's height is a whole number of rules, and each rule runs just under the letters. */
+.sheet[data-paper='lined'] {
+  --rule: 26px; --rz: calc(var(--rule) * var(--zoom, 1));
+  background-image: linear-gradient(transparent calc(var(--rz) - 5px * var(--zoom, 1)), var(--paper-line) 0, var(--paper-line) calc(var(--rz) - 5px * var(--zoom, 1) + 1px), transparent 0);
+  background-size: 100% var(--rz); background-position: 0 var(--rule-top, 0px);
+}
+.sheet[data-paper='lined'] > .doc { line-height: var(--rule); }
+.sheet[data-paper='lined'] .title-input { line-height: calc(var(--rule) * 2); margin-bottom: 0; }
+.sheet[data-paper='lined'] .ProseMirror > * + *,
+.sheet[data-paper='lined'] .ProseMirror > :is(h1, h2, h3) + *,
+.sheet[data-paper='lined'] .ProseMirror li + li,
+.sheet[data-paper='lined'] .ProseMirror li > :is(ul, ol) { margin-top: 0; }
+.sheet[data-paper='lined'] .ProseMirror > :is(h1, h2, h3):not(:first-child) { margin-top: var(--rule); }
+.sheet[data-paper='lined'] .ProseMirror h1 { line-height: calc(var(--rule) * 2); }
+.sheet[data-paper='lined'] .ProseMirror :is(h2, h3) { line-height: var(--rule); }
+.sheet[data-paper='lined'] .ProseMirror ul[data-type='taskList'] li > label { display: flex; margin-top: 5px; }
 /* Home and Quick notes are places to glance at, so their panels let more of the photo through; their cards keep the text readable. */
 :root:is([data-theme='forest'], [data-theme='mountain']) .sheet:is(.home, .board) {
   background: rgb(255 255 255 / 0.2); backdrop-filter: blur(10px) saturate(1.3) brightness(1.06);
@@ -1016,6 +1032,9 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .dw-resize:focus-visible { outline-offset: -2px; }
 
 @media (max-width: 860px) {
+  /* Phones pinch to zoom, so the zoom buttons step aside and the footer keeps one line. */
+  .view-ctl :is(.zoom-pct, [aria-label='Zoom in'], [aria-label='Zoom out']) { display: none; }
+  .sheet > .page-foot { padding-right: 80px; gap: 14px; }
   .side { display: none; }
   .sheet > .doc { padding: 28px 24px 96px; }
   .sheet > .view { padding: 24px 20px 48px; }

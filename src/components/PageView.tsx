@@ -167,7 +167,7 @@ function TitleInput({ node, onEnter }: { node: TreeNode; onEnter: () => void }) 
     if (!el) return
     el.style.height = '0px'
     el.style.height = el.scrollHeight + 'px'
-  }, [value])
+  }, [value, node.paper])
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
 

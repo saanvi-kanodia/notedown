@@ -53,6 +53,25 @@ const countWords = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0)
 export function PageEditor({ pageId, content, onSave, onState, editorRef, title, header }: Props) {
   const timer = useRef<number | undefined>(undefined)
   const docRef = useRef<HTMLDivElement>(null)
+  // Lined paper starts its rules where the writing starts, whatever the toolbar's height or the zoom.
+  useEffect(() => {
+    const doc = docRef.current
+    const sheet = doc?.parentElement
+    if (!doc || !sheet) return
+    const measure = () => {
+      const d = doc.getBoundingClientRect()
+      const sh = sheet.getBoundingClientRect()
+      const z = d.width / (doc.offsetWidth || d.width) || 1
+      const pad = parseFloat(getComputedStyle(doc).paddingTop) * z
+      sheet.style.setProperty('--rule-top', `${d.top - sh.top - sheet.clientTop + sheet.scrollTop + pad}px`)
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(sheet)
+    ro.observe(doc)
+    if (doc.previousElementSibling) ro.observe(doc.previousElementSibling)
+    return () => ro.disconnect()
+  }, [])
   const ink = usePageInk(pageId)
   const inking = useInkMode((s) => s.on)
   const pending = useRef<null | (() => Promise<void>)>(null)
