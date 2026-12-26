@@ -424,11 +424,16 @@ svg.lucide { flex: none; }
 .side-top .tb { color: var(--side-muted); }
 .wordmark {
   flex: none; display: flex; align-items: center; height: 100%; padding: 0 8px; color: var(--side-strong); text-decoration: none;
-  font-family: var(--font-serif); font-size: 23px; line-height: 1; letter-spacing: -0.015em;
+  font-family: var(--font-serif); font-size: 26px; line-height: 1; letter-spacing: -0.015em;
 }
 .wordmark .wm-a { font-weight: 650; }
 .wordmark .wm-b { font-weight: 400; }
 .side .wordmark:hover { color: var(--side-strong); }
+/* Halftone: once the dots are drawn they replace the letters; before that, and without scripting, the letters show. */
+.wordmark .wm-dots { display: none; }
+.wordmark.halftone .wm-dots { display: block; }
+.wordmark.halftone :is(.wm-a, .wm-b) { display: none; }
+.wordmark:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
 /* Side margins stay; top and bottom keep only the frame gap, so the panel uses the full height. */
 .main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 var(--inset); }
 /* Full screen sits at the panel's bottom right, in the footer's row. */

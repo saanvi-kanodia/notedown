@@ -5,6 +5,7 @@ import { canHold, moveNode, renameNode, type TreeNode } from '../db'
 import type { Tree } from '../data'
 import { go, openBeside, useRoute, useUI } from '../store'
 import { Menu } from './Popups'
+import { Wordmark } from './Wordmark'
 
 export function Sidebar({ tree }: { tree: Tree | undefined }) {
   const route = useRoute()
@@ -12,10 +13,7 @@ export function Sidebar({ tree }: { tree: Tree | undefined }) {
   return (
     <nav className="side" aria-label="Notebooks">
       <div className="side-top">
-        <a className="wordmark" href="#/" aria-label="NoteDown, home">
-          <span className="wm-a">Note</span>
-          <span className="wm-b">Down</span>
-        </a>
+        <Wordmark />
         <button className="tb" aria-label="Hide sidebar" title="Hide sidebar  ⌘\" onClick={() => useUI.getState().setSide(false)}>
           <PanelLeftClose size={17} aria-hidden />
         </button>
