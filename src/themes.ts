@@ -68,7 +68,7 @@ export const THEMES: Theme[] = [
       { id: 'ocean-long-exposure', title: 'Slow water at dusk', credit: 'Haleiwa, Hawaii. Photo: Jeremy Bishop, CC0' },
     ],
   },
-  { id: 'white', name: 'White', note: 'Plain and bright', backdrops: [] },
+  { id: 'white', name: 'Light', note: 'Plain and bright', backdrops: [] },
   { id: 'dark', name: 'Dark', note: 'Plain and dark', backdrops: [] },
 ]
 

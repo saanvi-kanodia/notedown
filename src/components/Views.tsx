@@ -600,7 +600,7 @@ function ThemeThumb({ theme }: { theme: Theme }) {
   if (theme.id === 'white' || theme.id === 'dark') {
     const isDark = theme.id === 'dark'
     return (
-      <span className="thumb" style={{ background: isDark ? '#191919' : '#ffffff', boxShadow: `inset 0 0 0 1px ${isDark ? '#2f2f2f' : '#e5e5e5'}` }}>
+      <span className="thumb" style={{ background: isDark ? '#191919' : '#ffffff', boxShadow: `inset 0 0 0 1px ${isDark ? '#2f2f2f' : '#ebebea'}` }}>
         <span
           className="mini side-m"
           style={{
@@ -608,16 +608,16 @@ function ThemeThumb({ theme }: { theme: Theme }) {
             bottom: 0,
             left: 0,
             width: '24%',
-            background: isDark ? '#202020' : undefined,
-            borderRight: `1px solid ${isDark ? '#2f2f2f' : '#ececec'}`,
+            background: isDark ? '#202020' : '#f8f8f7',
+            borderRight: `1px solid ${isDark ? '#2f2f2f' : '#ebebea'}`,
             borderRadius: 0,
           }}
         />
         <span className="mini sheet-m" style={{ background: isDark ? '#191919' : '#ffffff' }}>
-          <i style={{ width: '58%', height: '7%', background: isDark ? '#ebebeb' : '#1a1a1a' }} />
-          <i style={{ width: '90%', background: isDark ? '#4a4a4a' : '#dcdcdc' }} />
-          <i style={{ width: '78%', background: isDark ? '#4a4a4a' : '#dcdcdc' }} />
-          <i style={{ width: '86%', background: isDark ? '#4a4a4a' : '#dcdcdc' }} />
+          <i style={{ width: '58%', height: '7%', background: isDark ? '#ebebeb' : '#37352f' }} />
+          <i style={{ width: '90%', background: isDark ? '#4a4a4a' : '#dcdcd9' }} />
+          <i style={{ width: '78%', background: isDark ? '#4a4a4a' : '#dcdcd9' }} />
+          <i style={{ width: '86%', background: isDark ? '#4a4a4a' : '#dcdcd9' }} />
         </span>
       </span>
     )
