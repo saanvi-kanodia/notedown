@@ -7,12 +7,13 @@ import { SIZES, type Ink, type Stroke } from './editor/drawing'
 export type ExportFormat = 'pdf' | 'markdown' | 'html'
 
 function safeFilename(title: string, ext: string) {
-  const base = (title || 'Untitled')
-    .replace(/[\\/:*?"<>|]+/g, ' ')
-    .replace(/\p{Cc}/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 100) || 'Untitled'
+  const base =
+    (title || 'Untitled')
+      .replace(/[\\/:*?"<>|]+/g, ' ')
+      .replace(/\p{Cc}/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 100) || 'Untitled'
   return `${base}.${ext}`
 }
 
@@ -38,6 +39,16 @@ function safeStyleColor(raw: unknown) {
   if (/^var\(--(?:tc|hl)-[a-z]+\)$/.test(s)) return s
   if (/^#[0-9a-f]{3,8}$/i.test(s)) return s
   if (/^rgba?\([\d.,\s/%]+\)$/i.test(s)) return s
+  return ''
+}
+
+function safeFontFamily(raw: unknown) {
+  if (typeof raw !== 'string') return ''
+  const s = raw.trim()
+  if (s === 'var(--font-ui)') return "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+  if (s === 'var(--font-serif)') return "Georgia, 'Times New Roman', serif"
+  if (s === 'var(--font-mono)') return "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+  if (/^[a-zA-Z0-9\s,'"-]+$/.test(s)) return s
   return ''
 }
 
@@ -100,10 +111,10 @@ function renderDrawingSvg(node: JSONContent) {
     })
     .filter(Boolean)
     .join('')
-  return `<div class="drawing"><svg viewBox="0 0 1000 ${height}" width="100%" preserveAspectRatio="xMidYMid meet">${paths}</svg></div>`
+  return `<div class="drawing"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 ${height}" width="100%" preserveAspectRatio="xMidYMid meet">${paths}</svg></div>`
 }
 
-/* ---------- JSONContent -> White-theme HTML ---------- */
+/* ---------- JSONContent -> Well-formed White-theme XHTML ---------- */
 function renderInlineHtml(node: JSONContent, byId?: Map<string, TreeNode>): string {
   if (node.type === 'hardBreak') return '<br />'
   if (node.type !== 'text') return renderNodeHtml(node, byId)
@@ -124,6 +135,8 @@ function renderInlineHtml(node: JSONContent, byId?: Map<string, TreeNode>): stri
       const styles: string[] = []
       const col = safeStyleColor(mark.attrs?.color)
       if (col) styles.push(`color:${col}`)
+      const fam = safeFontFamily(mark.attrs?.fontFamily)
+      if (fam) styles.push(`font-family:${fam}`)
       if (typeof mark.attrs?.fontSize === 'string' && /^\d+(\.\d+)?px$/.test(mark.attrs.fontSize)) {
         styles.push(`font-size:${mark.attrs.fontSize}`)
       }
@@ -151,7 +164,7 @@ function renderNodeHtml(node: JSONContent, byId?: Map<string, TreeNode>): string
       return renderInlineHtml(node, byId)
     case 'paragraph': {
       const inner = (node.content ?? []).map((c) => renderInlineHtml(c, byId)).join('')
-      return `<p${alignAttr(node)}>${inner || '&nbsp;'}</p>`
+      return `<p${alignAttr(node)}>${inner || '&#160;'}</p>`
     }
     case 'heading': {
       const level = Math.min(3, Math.max(1, Number(node.attrs?.level) || 1))
@@ -171,7 +184,7 @@ function renderNodeHtml(node: JSONContent, byId?: Map<string, TreeNode>): string
       return `<ul class="task-list">${renderChildrenHtml(node, byId)}</ul>`
     case 'taskItem': {
       const checked = !!node.attrs?.checked
-      return `<li class="task-item${checked ? ' done' : ''}"><span class="task-box">${checked ? '☑' : '☐'}</span><div class="task-body">${renderChildrenHtml(node, byId)}</div></li>`
+      return `<li class="task-item${checked ? ' done' : ''}"><span class="task-box">${checked ? '&#9745;' : '&#9744;'}</span><div class="task-body">${renderChildrenHtml(node, byId)}</div></li>`
     }
     case 'blockquote':
       return `<blockquote>${renderChildrenHtml(node, byId)}</blockquote>`
@@ -183,7 +196,7 @@ function renderNodeHtml(node: JSONContent, byId?: Map<string, TreeNode>): string
     case 'callout':
       return `<div class="callout">${renderChildrenHtml(node, byId)}</div>`
     case 'details':
-      return `<details open>${renderChildrenHtml(node, byId)}</details>`
+      return `<details open="open">${renderChildrenHtml(node, byId)}</details>`
     case 'detailsSummary':
       return `<summary>${(node.content ?? []).map((c) => renderInlineHtml(c, byId)).join('')}</summary>`
     case 'detailsContent':
@@ -216,15 +229,23 @@ function renderNodeHtml(node: JSONContent, byId?: Map<string, TreeNode>): string
       const id = node.attrs?.id as string | undefined
       const target = id ? byId?.get(id) : undefined
       const label = target && !target.trashedAt ? target.title || 'Untitled' : 'Linked page'
-      return `<p class="page-link">📄 ${escHtml(label)}</p>`
+      return `<p class="page-link">&#128196; ${escHtml(label)}</p>`
     }
     default:
       return renderChildrenHtml(node, byId)
   }
 }
 
-const WHITE_EXPORT_CSS = `
-:root {
+function activePageFontCss() {
+  const fontAttr = document.documentElement.dataset.font
+  if (fontAttr === 'serif') return "Georgia, 'Times New Roman', serif"
+  if (fontAttr === 'mono') return "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+  return "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+}
+
+function buildWhiteCss(fontFamily: string) {
+  return `
+:root, .export-root {
   --bg: #ffffff;
   --ink: #1f1f1f;
   --ink-soft: #4a4a47;
@@ -259,26 +280,28 @@ const WHITE_EXPORT_CSS = `
   color-scheme: light;
 }
 * { box-sizing: border-box; }
-html, body {
+html, body, .export-root {
   margin: 0;
   padding: 0;
-  background: #ffffff !important;
-  color: var(--ink) !important;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  font-size: 16px;
+  background: #ffffff;
+  color: #1f1f1f;
+  font-family: ${fontFamily};
+  font-size: 15px;
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
-  print-color-adjust: exact;
-  -webkit-print-color-adjust: exact;
 }
 main {
-  max-width: 760px;
+  max-width: 720px;
   margin: 0 auto;
-  padding: 48px 32px 64px;
+  padding: 40px 32px 56px;
+}
+.pdf-surface main {
+  max-width: none;
+  padding: 0;
 }
 h1.doc-title {
-  margin: 0 0 20px;
-  font-size: 32px;
+  margin: 0 0 18px;
+  font-size: 30px;
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -287,13 +310,12 @@ h1.doc-title {
 h1, h2, h3 {
   color: #111111;
   font-weight: 700;
-  margin: 26px 0 8px;
-  break-after: avoid;
+  margin: 24px 0 8px;
 }
 h1 { font-size: 1.75em; line-height: 1.25; }
 h2 { font-size: 1.375em; line-height: 1.3; }
 h3 { font-size: 1.125em; line-height: 1.35; }
-p { margin: 0 0 10px; }
+p { margin: 0 0 9px; }
 a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
 mark { background: var(--hl-yellow); color: inherit; border-radius: 2px; padding: 0 2px; }
 code {
@@ -307,22 +329,22 @@ pre {
   background: var(--code-bg);
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 14px 16px;
-  overflow-x: auto;
-  font-size: 13.5px;
+  padding: 12px 14px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 13px;
   line-height: 1.55;
-  margin: 14px 0;
-  break-inside: avoid;
+  margin: 12px 0;
 }
 pre code { background: none; padding: 0; font-size: inherit; }
 blockquote {
-  margin: 14px 0;
-  padding: 2px 0 2px 16px;
+  margin: 12px 0;
+  padding: 2px 0 2px 14px;
   border-left: 3px solid var(--line-strong);
   color: var(--ink-soft);
 }
-hr { border: 0; border-top: 1px solid var(--line-strong); margin: 20px 0; }
-ul, ol { margin: 8px 0 12px; padding-left: 24px; }
+hr { border: 0; border-top: 1px solid var(--line-strong); margin: 18px 0; }
+ul, ol { margin: 6px 0 10px; padding-left: 24px; }
 li { margin: 3px 0; }
 li > p { margin: 0; }
 ul.task-list { list-style: none; padding-left: 2px; }
@@ -333,44 +355,40 @@ li.task-item.done .task-body { color: var(--muted); }
   background: var(--callout);
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 12px 16px;
-  margin: 14px 0;
-  break-inside: avoid;
+  padding: 10px 14px;
+  margin: 12px 0;
 }
 .callout > :last-child { margin-bottom: 0; }
-details { margin: 12px 0; }
-summary { font-weight: 600; cursor: pointer; }
+details { margin: 10px 0; }
+summary { font-weight: 600; }
 .details-body { margin-top: 6px; padding-left: 16px; }
 table {
   width: 100%;
   border-collapse: collapse;
-  margin: 16px 0;
-  font-size: 14.5px;
-  break-inside: avoid;
+  margin: 14px 0;
+  font-size: 14px;
 }
-th, td { border: 1px solid var(--line-strong); padding: 8px 12px; text-align: left; vertical-align: top; }
+th, td { border: 1px solid var(--line-strong); padding: 7px 10px; text-align: left; vertical-align: top; }
 th { background: var(--code-bg); font-weight: 600; }
-figure { margin: 16px 0; break-inside: avoid; }
+figure { margin: 14px 0; }
 img { max-width: 100%; height: auto; border-radius: 6px; display: block; }
-.drawing { margin: 16px 0; border: 1px solid var(--line); border-radius: 8px; background: #ffffff; break-inside: avoid; }
+.drawing { margin: 14px 0; border: 1px solid var(--line); border-radius: 8px; background: #ffffff; }
 .page-link { font-weight: 500; color: var(--ink); }
-@page { margin: 18mm; }
-@media print {
-  main { max-width: none; padding: 0; }
-}
 `
+}
 
 export function buildWhiteHtml(title: string, content: JSONContent | null, byId?: Map<string, TreeNode>) {
   const clean = upgradeDocColors(content)
   const body = clean ? renderNodeHtml(clean, byId) : ''
   const pageTitle = title || 'Untitled'
+  const css = buildWhiteCss(activePageFontCss())
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escHtml(pageTitle)}</title>
-  <style>${WHITE_EXPORT_CSS}</style>
+  <style>${css}</style>
 </head>
 <body>
   <main>
@@ -381,11 +399,223 @@ export function buildWhiteHtml(title: string, content: JSONContent | null, byId?
 </html>`
 }
 
+/* ---------- Direct White-Theme PDF Generator (zero print dialog, crisp HiDPI A4 pages) ---------- */
+function dataUrlToBytes(dataUrl: string): Uint8Array {
+  const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1)
+  const bin = atob(base64)
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  return out
+}
+
+/** Builds a standards-compliant PDF 1.4 file from JPEG page slices (A4 portrait, 595.28 x 841.89 pt). */
+function buildPdfFromJpegs(pages: { bytes: Uint8Array; pxW: number; pxH: number }[], marginPt = 40): Uint8Array {
+  const pageW = 595.28
+  const pageH = 841.89
+  const drawW = pageW - marginPt * 2
+  const enc = new TextEncoder()
+  const chunks: Uint8Array[] = []
+  let offset = 0
+  const pushStr = (s: string) => {
+    const b = enc.encode(s)
+    chunks.push(b)
+    offset += b.length
+  }
+  const pushBytes = (b: Uint8Array) => {
+    chunks.push(b)
+    offset += b.length
+  }
+
+  pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n')
+
+  // Objects: 1=Catalog, 2=Pages, then per page: (3+i*3)=Page, (4+i*3)=Image, (5+i*3)=Content
+  const totalObjs = 2 + pages.length * 3
+  const offsets: number[] = new Array(totalObjs + 1).fill(0)
+
+  const startObj = (id: number) => {
+    offsets[id] = offset
+    pushStr(`${id} 0 obj\n`)
+  }
+  const endObj = () => pushStr('endobj\n')
+
+  startObj(1)
+  pushStr('<< /Type /Catalog /Pages 2 0 R >>\n')
+  endObj()
+
+  const kids = pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')
+  startObj(2)
+  pushStr(`<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>\n`)
+  endObj()
+
+  pages.forEach((p, i) => {
+    const pageId = 3 + i * 3
+    const imgId = 4 + i * 3
+    const contentId = 5 + i * 3
+    const drawH = (p.pxH / p.pxW) * drawW
+    const y = pageH - marginPt - drawH
+
+    startObj(pageId)
+    pushStr(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW.toFixed(2)} ${pageH.toFixed(2)}] /Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>\n`,
+    )
+    endObj()
+
+    startObj(imgId)
+    pushStr(
+      `<< /Type /XObject /Subtype /Image /Width ${p.pxW} /Height ${p.pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.length} >>\nstream\n`,
+    )
+    pushBytes(p.bytes)
+    pushStr('\nendstream\n')
+    endObj()
+
+    const stream = `q\n${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${marginPt.toFixed(2)} ${y.toFixed(2)} cm\n/Im0 Do\nQ\n`
+    const streamBytes = enc.encode(stream)
+    startObj(contentId)
+    pushStr(`<< /Length ${streamBytes.length} >>\nstream\n`)
+    pushBytes(streamBytes)
+    pushStr('endstream\n')
+    endObj()
+  })
+
+  const xrefPos = offset
+  pushStr(`xref\n0 ${totalObjs + 1}\n0000000000 65535 f \n`)
+  for (let id = 1; id <= totalObjs; id++) {
+    pushStr(`${String(offsets[id]).padStart(10, '0')} 00000 n \n`)
+  }
+  pushStr(`trailer\n<< /Size ${totalObjs + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`)
+
+  const pdf = new Uint8Array(offset)
+  let pos = 0
+  for (const c of chunks) {
+    pdf.set(c, pos)
+    pos += c.length
+  }
+  return pdf
+}
+
+/** Finds an all-white horizontal scanline near idealY so PDF page breaks never cut through text. */
+function findCleanBreakY(ctx: CanvasRenderingContext2D, w: number, idealY: number, minY: number): number {
+  const bandTop = Math.max(minY, idealY - 140)
+  const bandH = idealY - bandTop
+  if (bandH <= 4) return idealY
+  const data = ctx.getImageData(0, bandTop, w, bandH).data
+  for (let row = bandH - 1; row >= 0; row--) {
+    let white = true
+    const rowStart = row * w * 4
+    // Sample every 2nd pixel across the row for speed while catching thin strokes and hairlines.
+    for (let x = 0; x < w; x += 2) {
+      const idx = rowStart + x * 4
+      if (data[idx] < 248 || data[idx + 1] < 248 || data[idx + 2] < 248) {
+        white = false
+        break
+      }
+    }
+    if (white) return bandTop + row
+  }
+  return idealY
+}
+
+async function renderPdfBytes(title: string, content: JSONContent | null, byId?: Map<string, TreeNode>): Promise<Uint8Array> {
+  const clean = upgradeDocColors(content)
+  const body = clean ? renderNodeHtml(clean, byId) : ''
+  const pageTitle = title || 'Untitled'
+  const css = buildWhiteCss(activePageFontCss())
+  const contentW = 680
+
+  // 1. Measure the exact laid-out height inside a hidden same-origin iframe at the target A4 content width.
+  const iframe = document.createElement('iframe')
+  iframe.setAttribute('aria-hidden', 'true')
+  iframe.style.cssText = `position:fixed;left:-9999px;top:0;width:${contentW}px;height:1px;border:0;opacity:0;pointer-events:none;`
+  document.body.appendChild(iframe)
+
+  let totalH = 960
+  try {
+    const idoc = iframe.contentDocument!
+    idoc.open()
+    idoc.write(
+      `<!doctype html><html><head><meta charset="utf-8" /><style>${css}</style></head><body class="pdf-surface"><div class="export-root"><main><h1 class="doc-title">${escHtml(pageTitle)}</h1>${body}</main></div></body></html>`,
+    )
+    idoc.close()
+    await Promise.all(
+      [...idoc.images].map((img) =>
+        img.complete
+          ? Promise.resolve()
+          : new Promise<void>((res) => {
+              img.addEventListener('load', () => res(), { once: true })
+              img.addEventListener('error', () => res(), { once: true })
+            }),
+      ),
+    )
+    totalH = Math.max(120, Math.ceil(idoc.body.scrollHeight) + 16)
+  } finally {
+    iframe.remove()
+  }
+
+  // 2. Rasterize the full white-theme XHTML at 2x Retina resolution via SVG foreignObject -> canvas.
+  const scale = 2
+  const svgXml = `<svg xmlns="http://www.w3.org/2000/svg" width="${contentW}" height="${totalH}">
+    <foreignObject width="100%" height="100%">
+      <div xmlns="http://www.w3.org/1999/xhtml" class="export-root pdf-surface" style="width:${contentW}px;min-height:${totalH}px;background:#ffffff;">
+        <style>${css}</style>
+        <main><h1 class="doc-title">${escHtml(pageTitle)}</h1>${body}</main>
+      </div>
+    </foreignObject>
+  </svg>`
+
+  const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgXml)}`
+  const img = new Image()
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve()
+    img.onerror = () => reject(new Error('Could not render document for PDF export'))
+    img.src = svgUrl
+  })
+
+  const fullW = contentW * scale
+  const fullH = totalH * scale
+  const fullCanvas = document.createElement('canvas')
+  fullCanvas.width = fullW
+  fullCanvas.height = fullH
+  const fullCtx = fullCanvas.getContext('2d', { willReadFrequently: true })!
+  fullCtx.fillStyle = '#ffffff'
+  fullCtx.fillRect(0, 0, fullW, fullH)
+  fullCtx.scale(scale, scale)
+  fullCtx.drawImage(img, 0, 0)
+
+  // 3. Slice cleanly into A4 pages without cutting across any line of text.
+  const marginPt = 40
+  const maxSliceH = Math.floor(fullW * ((841.89 - marginPt * 2) / (595.28 - marginPt * 2)))
+  const slices: { bytes: Uint8Array; pxW: number; pxH: number }[] = []
+
+  let y = 0
+  while (y < fullH) {
+    const remaining = fullH - y
+    let sliceH = remaining
+    if (remaining > maxSliceH) {
+      const cleanBreak = findCleanBreakY(fullCtx, fullW, y + maxSliceH, y + Math.floor(maxSliceH * 0.5))
+      sliceH = Math.max(1, cleanBreak - y)
+    }
+
+    const pageCanvas = document.createElement('canvas')
+    pageCanvas.width = fullW
+    pageCanvas.height = sliceH
+    const pctx = pageCanvas.getContext('2d')!
+    pctx.fillStyle = '#ffffff'
+    pctx.fillRect(0, 0, fullW, sliceH)
+    pctx.drawImage(fullCanvas, 0, y, fullW, sliceH, 0, 0, fullW, sliceH)
+
+    const jpegUrl = pageCanvas.toDataURL('image/jpeg', 0.94)
+    slices.push({ bytes: dataUrlToBytes(jpegUrl), pxW: fullW, pxH: sliceH })
+    y += sliceH
+  }
+
+  return buildPdfFromJpegs(slices, marginPt)
+}
+
 /* ---------- JSONContent -> Markdown ---------- */
 function inlineMd(node: JSONContent, byId?: Map<string, TreeNode>): string {
   if (node.type === 'hardBreak') return '  \n'
   if (node.type !== 'text') return nodeMd(node, byId, '')
-  let text = node.text ?? ''
+  const text = node.text ?? ''
   if (!text) return ''
   const marks = node.marks ?? []
   const isCode = marks.some((m) => m.type === 'code')
@@ -432,19 +662,13 @@ function nodeMd(node: JSONContent, byId: Map<string, TreeNode> | undefined, inde
       return `${'#'.repeat(level)} ${inlineChildrenMd(node, byId)}`
     }
     case 'bulletList':
-      return (node.content ?? [])
-        .map((li) => listItemMd(li, byId, indent, '- '))
-        .join('\n')
+      return (node.content ?? []).map((li) => listItemMd(li, byId, indent, '- ')).join('\n')
     case 'orderedList': {
       const start = Number(node.attrs?.start) || 1
-      return (node.content ?? [])
-        .map((li, i) => listItemMd(li, byId, indent, `${start + i}. `))
-        .join('\n')
+      return (node.content ?? []).map((li, i) => listItemMd(li, byId, indent, `${start + i}. `)).join('\n')
     }
     case 'taskList':
-      return (node.content ?? [])
-        .map((li) => listItemMd(li, byId, indent, li.attrs?.checked ? '- [x] ' : '- [ ] '))
-        .join('\n')
+      return (node.content ?? []).map((li) => listItemMd(li, byId, indent, li.attrs?.checked ? '- [x] ' : '- [ ] ')).join('\n')
     case 'blockquote':
     case 'callout': {
       const inner = (node.content ?? []).map((c) => nodeMd(c, byId, '')).filter(Boolean).join('\n\n')
@@ -533,61 +757,13 @@ export async function exportPage(
     return
   }
 
-  const html = buildWhiteHtml(title, content, byId)
-
   if (format === 'html') {
+    const html = buildWhiteHtml(title, content, byId)
     triggerDownload(new Blob([html], { type: 'text/html;charset=utf-8' }), safeFilename(title, 'html'))
     return
   }
 
-  // PDF: print the white-theme standalone document from a hidden iframe for crisp vector output.
-  const iframe = document.createElement('iframe')
-  iframe.setAttribute('aria-hidden', 'true')
-  iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;height:1px;border:0;opacity:0;pointer-events:none;'
-  document.body.appendChild(iframe)
-
-  const doc = iframe.contentDocument
-  const win = iframe.contentWindow
-  if (!doc || !win) {
-    iframe.remove()
-    return
-  }
-  doc.open()
-  doc.write(html)
-  doc.close()
-
-  const prevTitle = document.title
-  let cleaned = false
-  const cleanup = () => {
-    if (cleaned) return
-    cleaned = true
-    document.title = prevTitle
-    iframe.remove()
-  }
-
-  const runPrint = () => {
-    document.title = title
-    win.addEventListener('afterprint', cleanup, { once: true })
-    window.setTimeout(cleanup, 60000)
-    win.focus()
-    win.print()
-  }
-
-  // Wait briefly for embedded images to decode before opening the print/PDF dialog.
-  const imgs = [...doc.images]
-  if (imgs.length === 0) {
-    window.setTimeout(runPrint, 60)
-  } else {
-    Promise.all(
-      imgs.map(
-        (img) =>
-          img.complete
-            ? Promise.resolve()
-            : new Promise<void>((res) => {
-                img.addEventListener('load', () => res(), { once: true })
-                img.addEventListener('error', () => res(), { once: true })
-              }),
-      ),
-    ).then(() => window.setTimeout(runPrint, 60))
-  }
+  // Direct .pdf file download (no print dialog) in clean white theme.
+  const pdfBytes = await renderPdfBytes(title, content, byId)
+  triggerDownload(new Blob([pdfBytes as BlobPart], { type: 'application/pdf' }), safeFilename(title, 'pdf'))
 }
