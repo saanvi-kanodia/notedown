@@ -1,15 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, Download, FileText, Folder, Notebook, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, Check, Download, FileText, Folder, FolderPlus, LayoutGrid, List, MoreVertical, Notebook, Pencil, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
 import { exportBackup, importBackup } from '../backup'
 import { useEffect, useRef, useState } from 'react'
 import { FONT_GROUPS, fontStack, GOOGLE_FONTS, loadPreviews } from '../fonts'
-import { deleteForever, newPage } from '../actions'
-import { db, emptyTrash, pathOf, restoreNode, type TreeNode } from '../db'
+import { deleteForever, moveToTrash, newChild, newNotebook, newPage } from '../actions'
+import { db, emptyTrash, pathOf, renameNode, restoreNode, setSetting, type TreeNode } from '../db'
 import { currentBackdrop, setBackdrop, setTheme, useCustomBackdropUrl, usePrefs, type Tree } from '../data'
-import { useUI } from '../store'
+import { go, useIsMobile, useUI } from '../store'
 import { backdropThumb, THEMES, type PageFont, type Theme } from '../themes'
-import { setSetting } from '../db'
 import { deleteNoteForever, restoreNote, useTrashedNotes } from '../notes'
+import { Menu } from './Popups'
 
 const dateFmt = (t: number) =>
   new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
@@ -27,6 +28,342 @@ export function edited(t: number) {
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 export function HomeView({ tree }: { tree: Tree }) {
+  const mobile = useIsMobile()
+  if (mobile) return <MobileHomeView tree={tree} />
+  return <DesktopHomeView tree={tree} />
+}
+
+type HomeSort = 'updated' | 'title' | 'created'
+const SORT_LABELS: Record<HomeSort, string> = {
+  updated: 'Last edited',
+  title: 'Name',
+  created: 'Last created',
+}
+
+function MobileHomeView({ tree }: { tree: Tree }) {
+  const homeFolder = useUI((s) => s.homeFolder)
+  const setHomeFolder = useUI((s) => s.setHomeFolder)
+  const [sort, setSort] = useState<HomeSort>(() => (localStorage.getItem('nd-home-sort') as HomeSort) || 'updated')
+  const [layout, setLayout] = useState<'grid' | 'list'>(() => (localStorage.getItem('nd-home-layout') === 'list' ? 'list' : 'grid'))
+  const [sortMenu, setSortMenu] = useState<HTMLElement | null>(null)
+  const [cardMenu, setCardMenu] = useState<{ anchor: HTMLElement; node: TreeNode } | null>(null)
+  const [renamingNode, setRenamingNode] = useState<TreeNode | null>(null)
+
+  const pickSort = (next: HomeSort) => {
+    setSort(next)
+    localStorage.setItem('nd-home-sort', next)
+  }
+  const toggleLayout = () => {
+    const next = layout === 'grid' ? 'list' : 'grid'
+    setLayout(next)
+    localStorage.setItem('nd-home-layout', next)
+  }
+
+  // Pages shown either across all notebooks or inside the selected folder/notebook/section.
+  const folderNode = homeFolder && homeFolder !== 'root' ? tree.byId.get(homeFolder) : undefined
+  const activeFolder = homeFolder === 'root' ? 'root' : folderNode && tree.visible(folderNode) ? folderNode : null
+
+  const allPages = tree.all.filter((n) => n.kind === 'page' && tree.visible(n))
+  const sortedPages = (list: TreeNode[]) =>
+    [...list].sort((a, b) => {
+      if (sort === 'title') return (a.title || 'Untitled').localeCompare(b.title || 'Untitled', undefined, { sensitivity: 'base' })
+      if (sort === 'created') return b.createdAt - a.createdAt
+      return b.updatedAt - a.updatedAt
+    })
+
+  const visiblePages = activeFolder === null ? sortedPages(allPages) : activeFolder === 'root' ? [] : sortedPages(tree.kids(activeFolder.id).filter((k) => k.kind === 'page'))
+  const ids = visiblePages.map((p) => p.id).join(',')
+  const texts = useLiveQuery(
+    async () => {
+      const docs = await db.docs.bulkGet(ids ? ids.split(',') : [])
+      return new Map(docs.filter((d) => !!d).map((d) => [d!.id, d!.text.slice(0, 260)]))
+    },
+    [ids],
+  )
+
+  const notebooks = tree.kids(null)
+  const counts = (nb: TreeNode) => {
+    let sections = 0
+    let pages = 0
+    const walk = (id: string) =>
+      tree.kids(id).forEach((k) => {
+        if (k.kind === 'section') sections++
+        else pages++
+        walk(k.id)
+      })
+    walk(nb.id)
+    return `${plural(sections, 'section')}, ${plural(pages, 'page')}`
+  }
+
+  const goUp = () => {
+    if (!activeFolder || activeFolder === 'root') setHomeFolder(null)
+    else if (activeFolder.parentId) setHomeFolder(activeFolder.parentId)
+    else setHomeFolder('root')
+  }
+
+  return (
+    <div className="sheet home m-home">
+      <div className="view m-home-view">
+        {activeFolder ? (
+          <div className="m-folder-head">
+            <button className="tb" aria-label="Back" onClick={goUp}>
+              <ArrowLeft size={20} aria-hidden />
+            </button>
+            <h1 className="m-folder-title">{activeFolder === 'root' ? 'Notebooks' : activeFolder.title || 'Untitled'}</h1>
+            {activeFolder === 'root' ? (
+              <button
+                className="tb"
+                aria-label="New notebook"
+                onClick={() =>
+                  void newNotebook().then(({ nb }) => {
+                    useUI.getState().setRenaming(null)
+                    setRenamingNode(nb)
+                  })
+                }
+              >
+                <FolderPlus size={20} aria-hidden />
+              </button>
+            ) : (
+              <button
+                className="tb"
+                aria-label={activeFolder.kind === 'notebook' ? 'New section' : 'New page'}
+                onClick={() =>
+                  void newChild(activeFolder).then((child) => {
+                    if (child.kind === 'section') {
+                      useUI.getState().setRenaming(null)
+                      setRenamingNode(child)
+                    }
+                  })
+                }
+              >
+                <Plus size={20} aria-hidden />
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="m-sort-row">
+            <button
+              className="m-sort-btn"
+              aria-haspopup="menu"
+              aria-expanded={!!sortMenu}
+              onClick={(e) => setSortMenu(sortMenu ? null : e.currentTarget)}
+            >
+              <span>{SORT_LABELS[sort]}</span>
+              <ArrowDown size={15} aria-hidden />
+            </button>
+            {sortMenu && (
+              <Menu
+                anchor={sortMenu}
+                onClose={() => setSortMenu(null)}
+                items={(['updated', 'title', 'created'] as HomeSort[]).map((k) => ({
+                  label: SORT_LABELS[k],
+                  checked: sort === k,
+                  run: () => pickSort(k),
+                }))}
+              />
+            )}
+            <button
+              className="tb"
+              aria-label={layout === 'grid' ? 'Switch to list view' : 'Switch to grid view'}
+              title={layout === 'grid' ? 'List view' : 'Grid view'}
+              onClick={toggleLayout}
+            >
+              {layout === 'grid' ? <List size={20} aria-hidden /> : <LayoutGrid size={20} aria-hidden />}
+            </button>
+          </div>
+        )}
+
+        {activeFolder === 'root' && (
+          notebooks.length === 0 ? (
+            <p className="empty m-empty">No notebooks yet.</p>
+          ) : (
+            <div className="m-folder-list">
+              {notebooks.map((nb) => (
+                <div key={nb.id} className="m-folder-row">
+                  <button className="m-folder-main" onClick={() => setHomeFolder(nb.id)}>
+                    <span className="m-folder-swatch" style={{ background: nb.color }} aria-hidden />
+                    <span className="m-folder-text">
+                      <span className="m-folder-name">{nb.title || 'Untitled'}</span>
+                      <span className="m-folder-sub">{counts(nb)}</span>
+                    </span>
+                  </button>
+                  <button
+                    className="tb"
+                    aria-label={`More options for ${nb.title || 'Untitled'}`}
+                    onClick={(e) => setCardMenu({ anchor: e.currentTarget, node: nb })}
+                  >
+                    <MoreVertical size={18} aria-hidden />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )
+        )}
+
+        {activeFolder && activeFolder !== 'root' && activeFolder.kind === 'notebook' && (
+          (() => {
+            const sections = tree.kids(activeFolder.id).filter((k) => k.kind === 'section')
+            if (sections.length === 0) return <p className="empty m-empty">No sections yet. Tap + to add one.</p>
+            return (
+              <div className="m-folder-list">
+                {sections.map((sec) => {
+                  const secPages = tree.kids(sec.id).filter((k) => k.kind === 'page')
+                  return (
+                    <div key={sec.id} className="m-folder-row">
+                      <button className="m-folder-main" onClick={() => setHomeFolder(sec.id)}>
+                        <Folder size={20} style={{ color: sec.color ?? 'var(--muted)' }} aria-hidden />
+                        <span className="m-folder-text">
+                          <span className="m-folder-name">{sec.title || 'Untitled'}</span>
+                          <span className="m-folder-sub">{plural(secPages.length, 'page')}</span>
+                        </span>
+                      </button>
+                      <button
+                        className="tb"
+                        aria-label={`More options for ${sec.title || 'Untitled'}`}
+                        onClick={(e) => setCardMenu({ anchor: e.currentTarget, node: sec })}
+                      >
+                        <MoreVertical size={18} aria-hidden />
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })()
+        )}
+
+        {(activeFolder === null || (activeFolder !== 'root' && activeFolder.kind === 'section')) && (
+          visiblePages.length === 0 ? (
+            <p className="empty m-empty">No pages yet. Tap + to start writing.</p>
+          ) : layout === 'grid' ? (
+            <div className="m-doc-grid">
+              {visiblePages.map((n) => {
+                const path = pathOf(n, tree.byId)
+                const nb = path[0]
+                const snippet = texts?.get(n.id) ?? ''
+                return (
+                  <div key={n.id} className="m-doc-card">
+                    <a className="m-doc-thumb" href={`#/page/${n.id}`} data-paper={n.paper && n.paper !== 'plain' ? n.paper : undefined}>
+                      <span className="m-doc-paper">
+                        <span className="m-doc-p-title">{n.title || 'Untitled'}</span>
+                        <span className="m-doc-p-body">{snippet || 'Empty page'}</span>
+                      </span>
+                    </a>
+                    <div className="m-doc-foot">
+                      <a className="m-doc-link" href={`#/page/${n.id}`}>
+                        <span className="m-doc-ico" style={{ color: nb?.color }} aria-hidden>
+                          <FileText size={16} />
+                        </span>
+                        <span className="m-doc-title">{n.title || 'Untitled'}</span>
+                      </a>
+                      <button
+                        className="m-doc-more"
+                        aria-label={`More options for ${n.title || 'Untitled'}`}
+                        onClick={(e) => setCardMenu({ anchor: e.currentTarget, node: n })}
+                      >
+                        <MoreVertical size={18} aria-hidden />
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="m-doc-list">
+              {visiblePages.map((n) => {
+                const path = pathOf(n, tree.byId)
+                const nb = path[0]
+                return (
+                  <div key={n.id} className="m-doc-row">
+                    <a className="m-doc-row-main" href={`#/page/${n.id}`}>
+                      <span className="m-doc-ico" style={{ color: nb?.color }} aria-hidden>
+                        <FileText size={18} />
+                      </span>
+                      <span className="m-doc-row-text">
+                        <span className="m-doc-row-title">{n.title || 'Untitled'}</span>
+                        <span className="m-doc-row-sub">
+                          {path.map((p) => p.title || 'Untitled').join(' / ')} · {edited(n.updatedAt)}
+                        </span>
+                      </span>
+                    </a>
+                    <button
+                      className="tb"
+                      aria-label={`More options for ${n.title || 'Untitled'}`}
+                      onClick={(e) => setCardMenu({ anchor: e.currentTarget, node: n })}
+                    >
+                      <MoreVertical size={18} aria-hidden />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          )
+        )}
+      </div>
+
+      {cardMenu && (
+        <Menu
+          anchor={cardMenu.anchor}
+          onClose={() => setCardMenu(null)}
+          items={[
+            ...(cardMenu.node.kind === 'page'
+              ? [{ label: 'Open', icon: <FileText size={15} aria-hidden />, run: () => go(`/page/${cardMenu.node.id}`) }]
+              : []),
+            { label: 'Rename', icon: <Pencil size={15} aria-hidden />, run: () => setRenamingNode(cardMenu.node) },
+            'sep',
+            { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(cardMenu.node) },
+          ]}
+        />
+      )}
+      {renamingNode && <RenameDialog node={renamingNode} onClose={() => setRenamingNode(null)} />}
+    </div>
+  )
+}
+
+function RenameDialog({ node, onClose }: { node: TreeNode; onClose: () => void }) {
+  const [value, setValue] = useState(node.title)
+  const inputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [])
+  const save = () => {
+    const t = value.trim()
+    if (t && t !== node.title) void renameNode(node.id, t)
+    onClose()
+  }
+  return createPortal(
+    <div
+      className="overlay"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+    >
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="rename-title">
+        <h2 id="rename-title">Rename {node.kind}</h2>
+        <input
+          ref={inputRef}
+          className="m-rename-input"
+          value={value}
+          placeholder="Untitled"
+          aria-label="Name"
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && save()}
+        />
+        <div className="actions">
+          <button className="ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="ink" onClick={save}>
+            Save
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+function DesktopHomeView({ tree }: { tree: Tree }) {
   // Pages show newest first, unless you have arranged them: then yours come first, in your order.
   const order = useLiveQuery(() => db.settings.get('homeOrder').then((r) => (r?.value as string[] | undefined) ?? null), [])
   const pages = tree.all.filter((n) => n.kind === 'page' && tree.visible(n)).sort((a, b) => b.updatedAt - a.updatedAt)
@@ -179,6 +516,7 @@ const kindIcon = (n: TreeNode) =>
 
 export function TrashView({ tree }: { tree: Tree }) {
   const ask = useUI((s) => s.ask)
+  const mobile = useIsMobile()
   const notes = useTrashedNotes() ?? []
   const total = tree.trashed.length + notes.length
   return (
@@ -218,13 +556,13 @@ export function TrashView({ tree }: { tree: Tree }) {
                     <span className="lr-title">{name}</span>
                     <span className="lr-sub">Quick note, deleted {dateFmt(n.trashedAt ?? 0)}</span>
                   </span>
-                  <button className="tb" onClick={() => void restoreNote(n.id)}>
-                    <RotateCcw size={15} aria-hidden />
-                    Restore
+                  <button className="tb" aria-label={`Restore ${name}`} title="Restore" onClick={() => void restoreNote(n.id)}>
+                    <RotateCcw size={16} aria-hidden />
+                    {!mobile && 'Restore'}
                   </button>
-                  <button className="tb warn" onClick={() => deleteNoteForever(n)}>
-                    <X size={15} aria-hidden />
-                    Delete forever
+                  <button className="tb warn" aria-label={`Delete ${name} forever`} title="Delete forever" onClick={() => deleteNoteForever(n)}>
+                    <X size={16} aria-hidden />
+                    {!mobile && 'Delete forever'}
                   </button>
                 </div>
               )
@@ -240,13 +578,13 @@ export function TrashView({ tree }: { tree: Tree }) {
                       {where ? `From ${where}, ` : ''}deleted {dateFmt(n.trashedAt ?? 0)}
                     </span>
                   </span>
-                  <button className="tb" onClick={() => void restoreNode(n.id)}>
-                    <RotateCcw size={15} aria-hidden />
-                    Restore
+                  <button className="tb" aria-label={`Restore ${n.title || 'Untitled'}`} title="Restore" onClick={() => void restoreNode(n.id)}>
+                    <RotateCcw size={16} aria-hidden />
+                    {!mobile && 'Restore'}
                   </button>
-                  <button className="tb warn" onClick={() => deleteForever(n)}>
-                    <X size={15} aria-hidden />
-                    Delete forever
+                  <button className="tb warn" aria-label={`Delete ${n.title || 'Untitled'} forever`} title="Delete forever" onClick={() => deleteForever(n)}>
+                    <X size={16} aria-hidden />
+                    {!mobile && 'Delete forever'}
                   </button>
                 </div>
               )
@@ -391,7 +729,7 @@ export function SettingsView() {
                   }}
                 />
                 <p className="note">
-                  Your own photo stays on this Mac.
+                  Your own photo stays on this device.
                   {customUrl && (
                     <>
                       {' '}
@@ -449,7 +787,7 @@ export function SettingsView() {
 
             <h2>Storage</h2>
             <p className="muted">
-              Everything is saved in this browser on this Mac: {plural(pageCount ?? 0, 'page')} and {plural(noteCount ?? 0, 'quick note')} so far.
+              Everything is saved in this browser on this device: {plural(pageCount ?? 0, 'page')} and {plural(noteCount ?? 0, 'quick note')} so far.
             </p>
 
             <h2>Backup</h2>

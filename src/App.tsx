@@ -1,14 +1,14 @@
-import { Columns2, FileText, Maximize2, Minimize2, PanelBottomClose, PanelBottomOpen, Palette as PaletteIcon, Plus, Search, Settings, SquareCheck, StickyNote, ZoomIn, ZoomOut } from 'lucide-react'
+import { Columns2, FileText, Folder, FolderPlus, Maximize2, Menu as MenuIcon, Minimize2, PanelBottomClose, PanelBottomOpen, Palette as PaletteIcon, Plus, Search, Settings, SquareCheck, StickyNote, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { newPage } from './actions'
+import { newNotebook, newPage } from './actions'
 import { BoardView, composeNote, NoteDialogHost } from './components/Board'
 import { ConfirmHost, Menu, ToastHost } from './components/Popups'
 import { Palette } from './components/Palette'
 import { PageView } from './components/PageView'
-import { Rail, Sidebar } from './components/Sidebar'
+import { MobileDrawer, Rail, Sidebar } from './components/Sidebar'
 import { HomeView, SettingsView, TrashView } from './components/Views'
 import { currentBackdrop, setTheme, useApplyPrefs, useCustomBackdropUrl, usePrefs, useTree } from './data'
-import { go, goExact, usePageZoom, useRoute, useUI } from './store'
+import { go, goExact, useIsMobile, usePageZoom, useRoute, useUI } from './store'
 import { backdropThumb, backdropUrl, THEMES } from './themes'
 
 export default function App() {
@@ -19,6 +19,8 @@ export default function App() {
   const sideOpen = useUI((s) => s.sideOpen)
   const full = useUI((s) => s.full)
   const mini = useUI((s) => s.mini)
+  const mobile = useIsMobile()
+  const homeFolder = useUI((s) => s.homeFolder)
 
   // Leaving the browser's full screen (Esc, or the system's own controls) leaves ours too.
   useEffect(() => {
@@ -28,13 +30,15 @@ export default function App() {
     document.addEventListener('fullscreenchange', sync)
     return () => document.removeEventListener('fullscreenchange', sync)
   }, [])
-  // Going somewhere new brings a minimised panel back.
+  // Going somewhere new brings a minimised panel back and closes the mobile drawer.
   const where = JSON.stringify(route)
   useEffect(() => {
     useUI.getState().setMini(false)
+    useUI.getState().setDrawer(false)
   }, [where])
   const [themeMenu, setThemeMenu] = useState<HTMLElement | null>(null)
   const [newMenu, setNewMenu] = useState<HTMLElement | null>(null)
+  const [fabMenu, setFabMenu] = useState<HTMLElement | null>(null)
   useApplyPrefs(prefs)
 
   useEffect(() => {
@@ -68,12 +72,33 @@ export default function App() {
     document.title = title ? `${title} – NoteDown` : 'NoteDown'
   }, [title])
 
+  const currentThemeObj = THEMES.find((t) => t.id === prefs.theme) ?? THEMES[0]
+  const themeMenuItems = [
+    ...THEMES.map((t) => ({
+      label: t.name,
+      checked: t.id === prefs.theme,
+      icon: (
+        <span
+          className="theme-dot"
+          aria-hidden
+          style={t.backdrops[0] ? { backgroundImage: `url(${backdropThumb(t.backdrops[0].id)})` } : undefined}
+        />
+      ),
+      run: () => void setTheme(t.id),
+    })),
+    'sep' as const,
+    { label: 'More in Settings', icon: <Settings size={15} aria-hidden />, run: () => go('/settings') },
+  ]
+
+  const isMobilePage = mobile && route.name === 'page'
+
   return (
-    <div className={`app${full ? ' full' : ''}${mini ? ' minimised' : ''}`}>
+    <div className={`app${full ? ' full' : ''}${mini ? ' minimised' : ''}${isMobilePage ? ' m-page-mode' : ''}`}>
       <Backdrop />
-      {!full && (sideOpen ? <Sidebar tree={tree} /> : <Rail tree={tree} />)}
+      {!full && !mobile && (sideOpen ? <Sidebar tree={tree} /> : <Rail tree={tree} />)}
+      {mobile && <MobileDrawer tree={tree} />}
       <div className="col">
-      {!full && <header className="bar">
+      {!full && !mobile && <header className="bar">
         <button className="search-field" onClick={() => setPalette(true)}>
           <Search size={16} aria-hidden />
           Search notes
@@ -90,28 +115,7 @@ export default function App() {
           >
             <PaletteIcon size={17} aria-hidden />
           </button>
-          {themeMenu && (
-            <Menu
-              anchor={themeMenu}
-              onClose={() => setThemeMenu(null)}
-              items={[
-                ...THEMES.map((t) => ({
-                  label: t.name,
-                  checked: t.id === prefs.theme,
-                  icon: (
-                    <span
-                      className="theme-dot"
-                      aria-hidden
-                      style={t.backdrops[0] ? { backgroundImage: `url(${backdropThumb(t.backdrops[0].id)})` } : undefined}
-                    />
-                  ),
-                  run: () => void setTheme(t.id),
-                })),
-                'sep' as const,
-                { label: 'More in Settings', icon: <Settings size={15} aria-hidden />, run: () => go('/settings') },
-              ]}
-            />
-          )}
+          {themeMenu && <Menu anchor={themeMenu} onClose={() => setThemeMenu(null)} items={themeMenuItems} />}
           <button className="ink" aria-haspopup="menu" aria-expanded={!!newMenu} onClick={(e) => setNewMenu(newMenu ? null : e.currentTarget)}>
             <Plus size={16} aria-hidden />
             New
@@ -129,9 +133,58 @@ export default function App() {
           )}
         </div>
       </header>}
-        <main className={`main${route.name === 'page' && route.split ? ' two-up' : ''}`}>
-          <ViewControls page={route.name === 'page'} split={route.name === 'page' ? route.split : undefined} id={route.name === 'page' ? route.id : undefined} />
-          {!tree ? null : route.name === 'page' && route.split ? (
+      {mobile && !isMobilePage && (
+        <header className="m-bar">
+          <div className="m-pill">
+            <button className="m-pill-btn" aria-label="Open menu" onClick={() => useUI.getState().setDrawer(true)}>
+              <MenuIcon size={20} aria-hidden />
+            </button>
+            <button className="m-pill-search" onClick={() => setPalette(true)}>
+              Search notes
+            </button>
+            <button
+              className={`m-pill-btn${route.name === 'home' && homeFolder !== null ? ' on' : ''}`}
+              aria-label="Notebooks"
+              title="Notebooks"
+              aria-pressed={route.name === 'home' && homeFolder !== null}
+              onClick={() => {
+                if (route.name !== 'home') {
+                  useUI.getState().setHomeFolder('root')
+                  go('/')
+                } else {
+                  useUI.getState().setHomeFolder(homeFolder === null ? 'root' : null)
+                }
+              }}
+            >
+              <Folder size={20} aria-hidden />
+            </button>
+            <button
+              className="m-pill-theme"
+              aria-label="Theme"
+              title="Theme"
+              aria-haspopup="menu"
+              aria-expanded={!!themeMenu}
+              onClick={(e) => setThemeMenu(themeMenu ? null : e.currentTarget)}
+            >
+              {currentThemeObj.backdrops[0] ? (
+                <span
+                  className="theme-dot lg"
+                  aria-hidden
+                  style={{ backgroundImage: `url(${backdropThumb(currentThemeObj.backdrops[0].id)})` }}
+                />
+              ) : (
+                <PaletteIcon size={19} aria-hidden />
+              )}
+            </button>
+            {themeMenu && <Menu anchor={themeMenu} onClose={() => setThemeMenu(null)} items={themeMenuItems} />}
+          </div>
+        </header>
+      )}
+        <main className={`main${route.name === 'page' && route.split && !mobile ? ' two-up' : ''}`}>
+          {!mobile && (
+            <ViewControls page={route.name === 'page'} split={route.name === 'page' ? route.split : undefined} id={route.name === 'page' ? route.id : undefined} />
+          )}
+          {!tree ? null : route.name === 'page' && route.split && !mobile ? (
             <>
               <PageView key="left" id={route.id} tree={tree} other={route.split} />
               <PageView key="right" id={route.split} tree={tree} other={route.id} />
@@ -149,6 +202,41 @@ export default function App() {
           )}
         </main>
       </div>
+      {mobile && route.name === 'home' && (
+        <>
+          <button
+            className="m-fab"
+            aria-label="Create new"
+            aria-haspopup="menu"
+            aria-expanded={!!fabMenu}
+            onClick={(e) => setFabMenu(fabMenu ? null : e.currentTarget)}
+          >
+            <Plus size={24} aria-hidden />
+          </button>
+          {fabMenu && (
+            <Menu
+              anchor={fabMenu}
+              onClose={() => setFabMenu(null)}
+              items={[
+                { label: 'New page', icon: <FileText size={16} aria-hidden />, run: () => void newPage() },
+                { label: 'New quick note', icon: <StickyNote size={16} aria-hidden />, run: () => composeNote('text') },
+                { label: 'New checklist', icon: <SquareCheck size={16} aria-hidden />, run: () => composeNote('checklist') },
+                'sep',
+                {
+                  label: 'New notebook',
+                  icon: <FolderPlus size={16} aria-hidden />,
+                  run: () => {
+                    void newNotebook().then(({ nb }) => {
+                      useUI.getState().setHomeFolder(nb.id)
+                      useUI.getState().setRenaming(null)
+                    })
+                  },
+                },
+              ]}
+            />
+          )}
+        </>
+      )}
       <Palette tree={tree} />
       <NoteDialogHost />
       <ConfirmHost />

@@ -1,11 +1,11 @@
 import MiniSearch from 'minisearch'
-import { Archive, Columns2, FilePlus2, FileText, FolderPlus, Palette as PaletteIcon, Search, Settings, SquareCheck, StickyNote, Trash2 } from 'lucide-react'
+import { Archive, ArrowLeft, Columns2, FilePlus2, FileText, FolderPlus, Palette as PaletteIcon, Search, Settings, SquareCheck, StickyNote, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { newNotebook, newPage } from '../actions'
 import { db, pathOf } from '../db'
 import { setTheme, type Tree } from '../data'
-import { go, openBeside, useRoute, useUI } from '../store'
+import { go, openBeside, useIsMobile, useRoute, useUI } from '../store'
 import { THEMES } from '../themes'
 import { composeNote } from './Board'
 
@@ -37,6 +37,7 @@ export function Palette({ tree }: { tree: Tree | undefined }) {
 function PaletteDialog({ tree }: { tree: Tree }) {
   const close = () => useUI.getState().setPalette(false)
   const route = useRoute()
+  const mobile = useIsMobile()
   const [q, setQ] = useState('')
   const [sel, setSel] = useState(0)
   const [docs, setDocs] = useState<IndexDoc[] | null>(null)
@@ -190,11 +191,17 @@ function PaletteDialog({ tree }: { tree: Tree }) {
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === 'Escape' && close()}>
       <div className="palette" role="dialog" aria-modal="true" aria-label={beside ? 'Open a page beside this one' : 'Search and commands'}>
         <div className="palette-input">
-          <Search size={18} aria-hidden className="muted" />
+          {mobile ? (
+            <button className="tb" aria-label="Close search" onClick={close}>
+              <ArrowLeft size={20} aria-hidden />
+            </button>
+          ) : (
+            <Search size={18} aria-hidden className="muted" />
+          )}
           <input
             ref={inputRef}
             value={q}
-            placeholder={beside ? 'Pick a page to open beside this one' : 'Search pages and notes, or type a command'}
+            placeholder={beside ? 'Pick a page to open beside this one' : mobile ? 'Search notes' : 'Search pages and notes, or type a command'}
             aria-label="Search"
             role="combobox"
             aria-expanded="true"
@@ -203,6 +210,11 @@ function PaletteDialog({ tree }: { tree: Tree }) {
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onKey}
           />
+          {mobile && q && (
+            <button className="tb" aria-label="Clear search" onClick={() => setQ('')}>
+              <X size={18} aria-hidden />
+            </button>
+          )}
         </div>
         <div className="palette-list" id="palette-list" role="listbox" ref={listRef}>
           {hits.length === 0 && <div className="palette-empty">{index ? `Nothing matches “${q.trim()}”.` : 'Searching'}</div>}

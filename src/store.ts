@@ -28,6 +28,22 @@ export function useRoute(): Route {
   return useMemo(() => parse(hash), [hash])
 }
 
+const mobileQuery = () => window.matchMedia('(max-width: 860px)')
+function subscribeMobile(cb: () => void) {
+  const mq = mobileQuery()
+  mq.addEventListener('change', cb)
+  return () => mq.removeEventListener('change', cb)
+}
+
+/** True on phone / narrow screens where the mobile layout is active. */
+export function useIsMobile(): boolean {
+  return useSyncExternalStore(
+    subscribeMobile,
+    () => mobileQuery().matches,
+    () => false,
+  )
+}
+
 export function go(path: string) {
   window.location.hash = path
 }
@@ -127,6 +143,12 @@ interface UI {
   /** Search opens to pick a page to show beside this one. */
   besideOpen: boolean
   setBeside: (open: boolean) => void
+  /** Mobile navigation drawer. */
+  drawerOpen: boolean
+  setDrawer: (open: boolean) => void
+  /** Mobile Home folder drilldown: null = recent/all pages, 'root' = notebooks list, or a notebook/section id. */
+  homeFolder: string | null
+  setHomeFolder: (id: string | null) => void
 }
 
 const savedExpanded = (() => {
@@ -208,6 +230,10 @@ export const useUI = create<UI>((set, get) => ({
   setActivePage: (id) => get().activePage !== id && set({ activePage: id }),
   besideOpen: false,
   setBeside: (open) => set({ besideOpen: open, paletteOpen: open }),
+  drawerOpen: false,
+  setDrawer: (open) => set({ drawerOpen: open }),
+  homeFolder: null,
+  setHomeFolder: (id) => set({ homeFolder: id }),
   toast: null,
   showToast: (t) => {
     window.clearTimeout(toastTimer)

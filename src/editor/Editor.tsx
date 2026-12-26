@@ -24,6 +24,7 @@ import { LinkOpen } from './linkopen'
 import { addSticky, StickyLayer } from './stickies'
 import { Callout, imageToDataUrl, PageLink } from './nodes'
 import { pickImage, SlashCommand } from './slash'
+import { MobileEditTopBar, MobileFormatSheet, MobileInsertSheet, MobileQuickFormatBar, type ColorTab, type MobileSheet } from './MobileEditorUI'
 
 
 export interface SaveState {
@@ -41,6 +42,11 @@ interface Props {
   title: React.ReactNode
   /** Shown above the toolbar; both stay pinned to the top while the page scrolls. */
   header?: React.ReactNode
+  /** Mobile layout: read-first with bottom quick bar and Format/Insert sheets. */
+  mobile?: boolean
+  editing?: boolean
+  onDoneEditing?: () => void
+  onMobileMore?: (anchor: HTMLElement) => void
 }
 
 // The pinned header covers the top of the page, so scrolling to a match leaves room for it.
@@ -76,9 +82,11 @@ const EDITOR_PROPS = {
 
 const countWords = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0)
 
-export function PageEditor({ pageId, content, onSave, onState, editorRef, title, header }: Props) {
+export function PageEditor({ pageId, content, onSave, onState, editorRef, title, header, mobile = false, editing = true, onDoneEditing, onMobileMore }: Props) {
   const timer = useRef<number | undefined>(undefined)
   const docRef = useRef<HTMLDivElement>(null)
+  const [sheet, setSheet] = useState<MobileSheet>(null)
+  const [colorTab, setColorTab] = useState<ColorTab>(null)
   // Lined paper starts its rules where the writing starts, whatever the toolbar's height or the zoom.
   useEffect(() => {
     const doc = docRef.current
@@ -149,6 +157,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
 
   const editor = useEditor({
     extensions,
+    editable: !mobile || editing,
     content: typeof initialContent === "string" ? initialContent : upgradeColors(initialContent),
     editorProps: EDITOR_PROPS,
     onCreate: ({ editor }) => {
@@ -177,6 +186,16 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
   useEffect(() => {
     editorRef.current = editor
   }, [editor, editorRef])
+
+  // Sync read-only vs editable mode on mobile without recreating the editor.
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    const want = !mobile || editing
+    if (editor.isEditable !== want) editor.setEditable(want)
+  }, [editor, mobile, editing])
+
+  // Close mobile sheets when leaving edit mode or entering ink mode.
+  const activeSheet = mobile && editing && !inking ? sheet : null
 
   // ⌘F finds in this page, ⌥⌘F finds and replaces. The selected words start the search.
   useEffect(() => {
@@ -210,19 +229,76 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
     }
   }, [])
 
+  const toggleSheet = (target: Exclude<MobileSheet, null>) => {
+    setColorTab(null)
+    setSheet((cur) => (cur === target ? null : target))
+  }
+
+  const openColorSheet = (tab: 'text' | 'highlight') => {
+    setColorTab(tab)
+    setSheet('format')
+  }
+
+  const finishEditing = () => {
+    setSheet(null)
+    setColorTab(null)
+    window.clearTimeout(timer.current)
+    void pending.current?.()
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    onDoneEditing?.()
+  }
+
   return (
     <>
       <div className="sticky-head">
-        {header}
-        {inking ? <InkTools ink={ink} /> : <Toolbar editor={editor} pageId={pageId} />}
+        {inking ? (
+          <>
+            {!mobile && header}
+            <InkTools ink={ink} />
+          </>
+        ) : mobile ? (
+          editing ? (
+            <MobileEditTopBar
+              editor={editor}
+              sheet={activeSheet}
+              onToggleSheet={toggleSheet}
+              onDone={finishEditing}
+              onMore={(anchor) => onMobileMore?.(anchor)}
+            />
+          ) : (
+            header
+          )
+        ) : (
+          <>
+            {header}
+            <Toolbar editor={editor} pageId={pageId} />
+          </>
+        )}
         {!inking && <FindBar editor={editor} pageId={pageId} />}
       </div>
-      <div className="doc" ref={docRef}>
+      <div className={`doc${mobile && editing && !inking ? ' m-editing-pad' : ''}`} ref={docRef}>
         {title}
         <EditorContent editor={editor} />
       </div>
       <PageInkLayer ink={ink} docRef={docRef} />
       <StickyLayer pageId={pageId} docRef={docRef} />
+      {mobile && editing && !inking && !activeSheet && (
+        <MobileQuickFormatBar editor={editor} onOpenColor={openColorSheet} />
+      )}
+      {activeSheet === 'format' && (
+        <MobileFormatSheet
+          editor={editor}
+          colorTab={colorTab}
+          onColorTab={setColorTab}
+          onClose={() => {
+            setSheet(null)
+            setColorTab(null)
+          }}
+        />
+      )}
+      {activeSheet === 'insert' && (
+        <MobileInsertSheet editor={editor} pageId={pageId} onClose={() => setSheet(null)} />
+      )}
     </>
   )
 }

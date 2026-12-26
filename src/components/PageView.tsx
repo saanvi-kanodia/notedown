@@ -1,12 +1,16 @@
 import type { Editor, JSONContent } from '@tiptap/react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlignJustify, Blend, Check, Columns2, FilePlus2, Grid3x3, Grip, MoreHorizontal, Square, Trash2, X } from 'lucide-react'
+import { AlignJustify, ArrowLeft, Blend, Check, Columns2, FilePlus2, Grid3x3, Grip, Info, MoreHorizontal, MoreVertical, PenLine, Pencil, Search, Square, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { moveToTrash, newChild } from '../actions'
 import { db, pathOf, renameNode, type Paper, type TreeNode } from '../db'
 import type { Tree } from '../data'
 import { PageEditor, type SaveState } from '../editor/Editor'
-import { goExact, usePageZoom, useUI } from '../store'
+import { useFind } from '../editor/find'
+import { useInkMode } from '../editor/pageink'
+import { usePen } from '../editor/drawing'
+import { go, goExact, useIsMobile, usePageZoom, useUI } from '../store'
 import { Menu } from './Popups'
 
 const PAPERS: { id: Paper; label: string; icon: React.ReactNode }[] = [
@@ -77,7 +81,13 @@ function CloseSide({ other }: { other: string }) {
 }
 
 function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree; content: JSONContent | null; other?: string }) {
+  const mobile = useIsMobile()
   const active = useUI((s) => s.activePage === node.id)
+  const glass = useUI((s) => s.glass)
+  const inking = useInkMode((s) => s.page === node.id)
+  // On mobile, pages open in clean reading mode by default; only a brand-new blank page starts in edit mode.
+  const [editing, setEditing] = useState(() => !node.title && Date.now() - node.createdAt < 5000)
+  const [showInfo, setShowInfo] = useState(false)
   // The page that opens last is the one you are working in, until you click the other.
   useEffect(() => {
     useUI.getState().setActivePage(node.id)
@@ -102,125 +112,262 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
     })
   }
 
+  const startMobileEdit = () => {
+    setEditing(true)
+    requestAnimationFrame(() => {
+      const ed = editorRef.current
+      if (ed && !ed.isDestroyed) {
+        ed.setEditable(true)
+        ed.commands.focus('end')
+      }
+    })
+  }
+
+  const startInkMode = () => {
+    const pen = usePen.getState()
+    if (pen.tool === 'select') pen.set({ tool: 'pen' })
+    useInkMode.getState().set(node.id)
+  }
+
   const minutes = Math.max(1, Math.round(save.words / 220))
+  const isWhiteTheme = (document.documentElement.dataset.theme ?? 'forest') === 'white'
+
+  const mobileMenuItems = [
+    { label: 'Find in page', icon: <Search size={15} aria-hidden />, run: () => useFind.getState().show(node.id, false, '') },
+    { label: 'Draw on page', icon: <PenLine size={15} aria-hidden />, run: startInkMode },
+    { label: 'New subpage', icon: <FilePlus2 size={15} aria-hidden />, run: () => void newChild(node) },
+    'sep' as const,
+    { heading: 'Paper' },
+    ...PAPERS.map((p) => ({
+      label: p.label,
+      icon: p.icon,
+      checked: p.id === paper,
+      run: () => void db.nodes.update(node.id, { paper: p.id }),
+    })),
+    ...(!isWhiteTheme
+      ? [
+          'sep' as const,
+          {
+            label: glass ? 'Make page solid' : 'Use glass background',
+            icon: glass ? <Square size={15} aria-hidden /> : <Blend size={15} aria-hidden />,
+            run: () => useUI.getState().setGlass(!glass),
+          },
+        ]
+      : []),
+    'sep' as const,
+    { label: 'Page details', icon: <Info size={15} aria-hidden />, run: () => setShowInfo(true) },
+    { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, node.id) },
+  ]
+
+  const goBack = () => {
+    go('/')
+  }
+
   return (
     <article
-      className={`sheet${other && active ? ' active' : ''}`}
+      className={`sheet${other && active ? ' active' : ''}${mobile ? ' m-page-sheet' : ''}`}
       data-page={node.id}
       data-paper={paper === 'plain' ? undefined : paper}
       aria-label={node.title || 'Untitled'}
-      style={{ '--zoom': zoom } as React.CSSProperties}
+      style={{ '--zoom': mobile ? 1 : zoom } as React.CSSProperties}
       onPointerDownCapture={touch}
       onFocusCapture={touch}
     >
       <PageEditor
+        mobile={mobile}
+        editing={editing}
+        onDoneEditing={() => setEditing(false)}
+        onMobileMore={(anchor) => setMenuAt(menuAt ? null : anchor)}
         header={
-        <div className="page-top">
-          <nav className="crumbs" aria-label="Breadcrumb">
-            {path.map((p) => (
-              <span key={p.id} style={{ display: 'contents' }}>
-                {p.kind === 'page' ? <a href={`#/page/${p.id}`}>{p.title || 'Untitled'}</a> : <span>{p.title}</span>}
-                <span aria-hidden>/</span>
+          mobile ? (
+            <div className="m-page-bar">
+              <button className="m-bar-btn" aria-label="Back to home" onClick={goBack}>
+                <ArrowLeft size={21} aria-hidden />
+              </button>
+              <span className="m-page-title">{node.title || 'Untitled'}</span>
+              <button
+                className="m-bar-btn"
+                aria-label="Find in page"
+                onClick={() => useFind.getState().show(node.id, false, '')}
+              >
+                <Search size={19} aria-hidden />
+              </button>
+              <button
+                className="m-bar-btn"
+                aria-label="More options"
+                aria-haspopup="menu"
+                onClick={(e) => setMenuAt(menuAt ? null : e.currentTarget)}
+              >
+                <MoreVertical size={20} aria-hidden />
+              </button>
+            </div>
+          ) : (
+            <div className="page-top">
+              <nav className="crumbs" aria-label="Breadcrumb">
+                {path.map((p) => (
+                  <span key={p.id} style={{ display: 'contents' }}>
+                    {p.kind === 'page' ? <a href={`#/page/${p.id}`}>{p.title || 'Untitled'}</a> : <span>{p.title}</span>}
+                    <span aria-hidden>/</span>
+                  </span>
+                ))}
+                <span className="here" aria-current="page">
+                  {node.title || 'Untitled'}
+                </span>
+              </nav>
+              <span className="edited">
+                Edited {when(save.at ?? node.updatedAt)}
               </span>
-            ))}
-            <span className="here" aria-current="page">
-              {node.title || 'Untitled'}
-            </span>
-          </nav>
-          <span className="edited">
-            Edited {when(save.at ?? node.updatedAt)}
-          </span>
-          <button
-            className="tb paper-btn"
-            title="Change the paper behind this page"
-            aria-haspopup="menu"
-            aria-expanded={!!paperAt}
-            onClick={(e) => setPaperAt(paperAt ? null : e.currentTarget)}
-          >
-            {PAPERS.find((p) => p.id === paper)!.icon}
-            {PAPERS.find((p) => p.id === paper)!.label} paper
-          </button>
-          {paperAt && (
-            <Menu
-              anchor={paperAt}
-              onClose={() => setPaperAt(null)}
-              items={PAPERS.map((p) => ({
-                label: p.label,
-                icon: p.icon,
-                checked: p.id === paper,
-                run: () => void db.nodes.update(node.id, { paper: p.id }),
-              }))}
-            />
-          )}
-          <GlassToggle />
-          <button className="tb" aria-label="More" aria-haspopup="menu" onClick={(e) => setMenuAt(menuAt ? null : e.currentTarget)}>
-            <MoreHorizontal size={16} aria-hidden />
-          </button>
-          {other && <CloseSide other={other} />}
-          {menuAt && (
-            <Menu
-              anchor={menuAt}
-              onClose={() => setMenuAt(null)}
-              items={[
-                { label: 'New subpage', icon: <FilePlus2 size={15} aria-hidden />, run: () => void newChild(node) },
-                ...(other ? [] : [{ label: 'Open a page beside this', icon: <Columns2 size={15} aria-hidden />, run: () => useUI.getState().setBeside(true) }]),
-                'sep',
-                { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, node.id) },
-              ]}
-            />
-          )}
-        </div>
+              <button
+                className="tb paper-btn"
+                title="Change the paper behind this page"
+                aria-haspopup="menu"
+                aria-expanded={!!paperAt}
+                onClick={(e) => setPaperAt(paperAt ? null : e.currentTarget)}
+              >
+                {PAPERS.find((p) => p.id === paper)!.icon}
+                {PAPERS.find((p) => p.id === paper)!.label} paper
+              </button>
+              {paperAt && (
+                <Menu
+                  anchor={paperAt}
+                  onClose={() => setPaperAt(null)}
+                  items={PAPERS.map((p) => ({
+                    label: p.label,
+                    icon: p.icon,
+                    checked: p.id === paper,
+                    run: () => void db.nodes.update(node.id, { paper: p.id }),
+                  }))}
+                />
+              )}
+              <GlassToggle />
+              <button className="tb" aria-label="More" aria-haspopup="menu" onClick={(e) => setMenuAt(menuAt ? null : e.currentTarget)}>
+                <MoreHorizontal size={16} aria-hidden />
+              </button>
+              {other && <CloseSide other={other} />}
+            </div>
+          )
         }
         pageId={node.id}
         content={content}
         onSave={onSave}
         onState={setSave}
         editorRef={editorRef}
-        title={<TitleInput node={node} onEnter={() => {
+        title={
+          <TitleInput
+            node={node}
+            readOnly={mobile && !editing}
+            onEnter={() => {
               const ed = editorRef.current
               if (!ed) return
               ed.commands.setTextSelection(1)
               ed.view.focus()
-            }} />}
+            }}
+          />
+        }
       />
-      <footer className="page-foot">
-        <span className="saved" role="status">
-          {save.status === 'saving' ? (
-            'Saving'
-          ) : save.status === 'error' ? (
-            <span style={{ color: 'var(--danger)' }}>Not saved. Check browser storage.</span>
-          ) : (
-            <>
-              <Check size={14} aria-hidden />
-              Saved
-            </>
-          )}
-        </span>
-        <span>{save.words} words</span>
-        <span>{minutes} min read</span>
-      </footer>
+      {menuAt && (
+        <Menu
+          anchor={menuAt}
+          onClose={() => setMenuAt(null)}
+          items={
+            mobile
+              ? mobileMenuItems
+              : [
+                  { label: 'New subpage', icon: <FilePlus2 size={15} aria-hidden />, run: () => void newChild(node) },
+                  ...(other ? [] : [{ label: 'Open a page beside this', icon: <Columns2 size={15} aria-hidden />, run: () => useUI.getState().setBeside(true) }]),
+                  'sep',
+                  { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, node.id) },
+                ]
+          }
+        />
+      )}
+      {mobile && !editing && !inking && (
+        <button className="m-fab" aria-label="Edit page" title="Edit page" onClick={startMobileEdit}>
+          <Pencil size={22} aria-hidden />
+        </button>
+      )}
+      {showInfo &&
+        createPortal(
+          <div
+            className="overlay"
+            onMouseDown={(e) => e.target === e.currentTarget && setShowInfo(false)}
+            onKeyDown={(e) => e.key === 'Escape' && setShowInfo(false)}
+          >
+            <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="page-info-title">
+              <h2 id="page-info-title">{node.title || 'Untitled'}</h2>
+              <div className="m-info-list">
+                {path.length > 0 && (
+                  <div className="m-info-row">
+                    <span className="muted">Location</span>
+                    <span>{path.map((p) => p.title || 'Untitled').join(' / ')}</span>
+                  </div>
+                )}
+                <div className="m-info-row">
+                  <span className="muted">Status</span>
+                  <span>{save.status === 'saving' ? 'Saving…' : save.status === 'error' ? 'Not saved' : 'Saved'}</span>
+                </div>
+                <div className="m-info-row">
+                  <span className="muted">Last edited</span>
+                  <span>{when(save.at ?? node.updatedAt)}</span>
+                </div>
+                <div className="m-info-row">
+                  <span className="muted">Words</span>
+                  <span>{save.words} ({minutes} min read)</span>
+                </div>
+              </div>
+              <div className="actions">
+                <button className="ghost" onClick={() => setShowInfo(false)}>
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+      {!mobile && (
+        <footer className="page-foot">
+          <span className="saved" role="status">
+            {save.status === 'saving' ? (
+              'Saving'
+            ) : save.status === 'error' ? (
+              <span style={{ color: 'var(--danger)' }}>Not saved. Check browser storage.</span>
+            ) : (
+              <>
+                <Check size={14} aria-hidden />
+                Saved
+              </>
+            )}
+          </span>
+          <span>{save.words} words</span>
+          <span>{minutes} min read</span>
+        </footer>
+      )}
     </article>
   )
 }
 
-function TitleInput({ node, onEnter }: { node: TreeNode; onEnter: () => void }) {
+function TitleInput({ node, readOnly = false, onEnter }: { node: TreeNode; readOnly?: boolean; onEnter: () => void }) {
   const [value, setValue] = useState(node.title)
   const ref = useRef<HTMLTextAreaElement>(null)
   const timer = useRef<number | undefined>(undefined)
 
   // A brand new page starts with the cursor in its title.
   useEffect(() => {
-    if (!node.title && Date.now() - node.createdAt < 5000) ref.current?.focus()
-  }, [node.title, node.createdAt])
+    if (!readOnly && !node.title && Date.now() - node.createdAt < 5000) ref.current?.focus()
+  }, [node.title, node.createdAt, readOnly])
 
   useEffect(() => {
     const el = ref.current
     if (!el) return
     el.style.height = '0px'
     el.style.height = el.scrollHeight + 'px'
-  }, [value, node.paper])
+  }, [value, node.paper, readOnly])
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  if (readOnly) {
+    return <h1 className="title-input title-read">{value || 'Untitled'}</h1>
+  }
 
   return (
     <textarea
