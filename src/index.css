@@ -1007,6 +1007,10 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .backdrop-grid .pick { gap: 0; padding: 4px; }
 .backdrop-grid .thumb { aspect-ratio: 3 / 2; }
 .upload-tile { position: absolute; inset: 0; display: grid; place-items: center; border: 1px dashed var(--muted); border-radius: 6px; color: var(--muted); }
+.fold { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; text-align: left; }
+.fold-cur { margin-left: auto; font-family: var(--font-ui); font-size: 13px; font-weight: 400; color: var(--muted); }
+.fold svg { flex: none; color: var(--muted); transition: transform 0.15s; }
+.fold[aria-expanded='true'] svg { transform: rotate(180deg); }
 .font-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(144px, 100%), 1fr)); gap: 12px; }
 .font-row .pick { height: 84px; align-items: center; justify-content: center; gap: 4px; padding: 0; }
 .font-row .ag { font-size: 28px; line-height: 1.1; }

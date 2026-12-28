@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowDown, ArrowLeft, Check, Download, FileText, Folder, FolderPlus, LayoutGrid, List, MoreVertical, Notebook, Pencil, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, Check, ChevronDown, Download, FileText, Folder, FolderPlus, LayoutGrid, List, MoreVertical, Notebook, Pencil, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { exportBackup, importBackup } from '../backup'
 import { useEffect, useRef, useState } from 'react'
-import { FONT_GROUPS, fontStack, GOOGLE_FONTS, loadPreviews } from '../fonts'
+import { fontById, FONT_GROUPS, fontStack, GOOGLE_FONTS, loadPreviews } from '../fonts'
 import { deleteForever, moveToTrash, newChild, newNotebook, newPage } from '../actions'
 import { db, emptyTrash, pathOf, renameNode, restoreNode, setSetting, type TreeNode } from '../db'
 import { currentBackdrop, setBackdrop, setTheme, useCustomBackdropUrl, usePrefs, type Tree } from '../data'
@@ -653,14 +653,19 @@ export function SettingsView() {
     await setBackdrop(theme.id, 'custom', prefs.backdrop)
   }
 
-  // The tiles show each Google font in itself: a tiny file with just the letters they need.
-  useEffect(loadPreviews, [])
+  // The font tiles stay folded away until asked for; the heading names the font in use.
+  const [fontsOpen, setFontsOpen] = useState(false)
+  // The tiles show each Google font in itself: a tiny file with just the letters they need, fetched when the tiles open.
+  useEffect(() => {
+    if (fontsOpen) loadPreviews()
+  }, [fontsOpen])
 
   const fonts: { id: PageFont; label: string; family: string }[] = [
     { id: 'sans', label: 'Sans', family: 'var(--font-ui)' },
     { id: 'serif', label: 'Serif', family: 'var(--font-serif)' },
     { id: 'mono', label: 'Mono', family: 'var(--font-mono)' },
   ]
+  const fontName = fonts.find((f) => f.id === prefs.font)?.label ?? fontById(prefs.font.slice(2))?.name ?? ''
 
   return (
     <div className="sheet">
@@ -762,41 +767,51 @@ export function SettingsView() {
               </>
             )}
 
-            <h2>Page font</h2>
-            <div role="radiogroup" aria-label="Page font">
-              <div className="font-row">
-                {fonts.map((f) => (
-                  <button key={f.id} className="pick" role="radio" aria-checked={prefs.font === f.id} onClick={() => void setSetting('font', f.id)}>
-                    <span className="ag" style={{ fontFamily: f.family }}>
-                      Ag
-                    </span>
-                    <span className="font-name">{f.label}</span>
-                  </button>
-                ))}
-              </div>
-              {FONT_GROUPS.map((g) => (
-                <div key={g} className="font-group">
-                  <h3>{g}</h3>
+            <h2 className="fold-h">
+              <button className="fold" aria-expanded={fontsOpen} aria-controls="settings-fonts" onClick={() => setFontsOpen((o) => !o)}>
+                <span>Page font</span>
+                <span className="fold-cur">{fontName}</span>
+                <ChevronDown size={16} aria-hidden />
+              </button>
+            </h2>
+            {fontsOpen && (
+              <div id="settings-fonts">
+                <div role="radiogroup" aria-label="Page font">
                   <div className="font-row">
-                    {GOOGLE_FONTS.filter((f) => f.group === g).map((f) => (
-                      <button
-                        key={f.id}
-                        className="pick"
-                        role="radio"
-                        aria-checked={prefs.font === `g:${f.id}`}
-                        onClick={() => void setSetting('font', `g:${f.id}`)}
-                      >
-                        <span className="ag" style={{ fontFamily: fontStack(f) }}>
+                    {fonts.map((f) => (
+                      <button key={f.id} className="pick" role="radio" aria-checked={prefs.font === f.id} onClick={() => void setSetting('font', f.id)}>
+                        <span className="ag" style={{ fontFamily: f.family }}>
                           Ag
                         </span>
-                        <span className="font-name">{f.name}</span>
+                        <span className="font-name">{f.label}</span>
                       </button>
                     ))}
                   </div>
+                  {FONT_GROUPS.map((g) => (
+                    <div key={g} className="font-group">
+                      <h3>{g}</h3>
+                      <div className="font-row">
+                        {GOOGLE_FONTS.filter((f) => f.group === g).map((f) => (
+                          <button
+                            key={f.id}
+                            className="pick"
+                            role="radio"
+                            aria-checked={prefs.font === `g:${f.id}`}
+                            onClick={() => void setSetting('font', `g:${f.id}`)}
+                          >
+                            <span className="ag" style={{ fontFamily: fontStack(f) }}>
+                              Ag
+                            </span>
+                            <span className="font-name">{f.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-            <p className="note">Fonts in the groups come from Google Fonts, fetched when you pick one. Your notes stay on this device.</p>
+                <p className="note">Fonts in the groups come from Google Fonts, fetched when you pick one. Your notes stay on this device.</p>
+              </div>
+            )}
 
             <h2>Storage</h2>
             <p className="muted">
