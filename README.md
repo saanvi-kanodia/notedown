@@ -4,6 +4,19 @@ A personal notes app that runs in the browser. Pages in notebooks and sections, 
 
 Live: https://notedown-alpha.vercel.app
 
+![A NoteDown page with headings, a numbered list, a callout, a table and a Python code block, on the Forest theme](docs/screenshots/editor.jpg)
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Home, with recent pages as cards and the notebooks below](docs/screenshots/home.jpg) | ![A page on dotted paper with a hand-drawn circle and arrow and two sticky notes](docs/screenshots/handwriting-and-stickies.jpg) |
+| **Home.** Recent pages and your notebooks. | **Handwriting and sticky notes.** Draw anywhere on a page and stick notes beside the text. |
+| ![Two pages open side by side](docs/screenshots/split-view.jpg) | ![The quick notes board, with coloured notes, checklists, labels and pins](docs/screenshots/quick-notes.jpg) |
+| **Split view.** Two pages side by side, each with its own toolbar and zoom. | **Quick notes.** A board of short notes and checklists, with colours, labels and pins. |
+| ![Search results for "stat" across pages and quick notes](docs/screenshots/search.jpg) | ![Settings, showing the theme, backdrop and page font choices](docs/screenshots/themes.jpg) |
+| **Search.** ⌘K finds pages and quick notes by title or text. | **Themes.** Photo backdrops or plain themes, and a choice of page fonts. |
+
 ## Your notes stay on your device
 
 There is no account and no server. Everything you write is kept in your browser (IndexedDB). Each browser and each web address has its own notes; to move them, use **Settings → Backup → Export** and **Import** on the other one.
