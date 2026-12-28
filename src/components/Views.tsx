@@ -27,6 +27,27 @@ export function edited(t: number) {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
+/** A notebook drawn as a spiral notebook: the same grainy white cover for every notebook, with its colour kept to a small dot by the counts. */
+function Book({ nb, sub, onOpen, onMore }: { nb: TreeNode; sub: string; onOpen: () => void; onMore?: (anchor: HTMLElement) => void }) {
+  const title = nb.title || 'Untitled'
+  return (
+    <div className={onMore ? 'book has-more' : 'book'}>
+      <button className="book-open" onClick={onOpen}>
+        <span className="book-title">{title}</span>
+        <span className="book-sub">
+          {nb.color && <span className="swatch-nb" style={{ background: nb.color }} aria-hidden />}
+          <span className="book-count">{sub}</span>
+        </span>
+      </button>
+      {onMore && (
+        <button className="tb book-more" aria-label={`More options for ${title}`} onClick={(e) => onMore(e.currentTarget)}>
+          <MoreVertical size={18} aria-hidden />
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function HomeView({ tree }: { tree: Tree }) {
   const mobile = useIsMobile()
   if (mobile) return <MobileHomeView tree={tree} />
@@ -177,24 +198,9 @@ function MobileHomeView({ tree }: { tree: Tree }) {
           notebooks.length === 0 ? (
             <p className="empty m-empty">No notebooks yet.</p>
           ) : (
-            <div className="m-folder-list">
+            <div className="books">
               {notebooks.map((nb) => (
-                <div key={nb.id} className="m-folder-row">
-                  <button className="m-folder-main" onClick={() => setHomeFolder(nb.id)}>
-                    <span className="m-folder-swatch" style={{ background: nb.color }} aria-hidden />
-                    <span className="m-folder-text">
-                      <span className="m-folder-name">{nb.title || 'Untitled'}</span>
-                      <span className="m-folder-sub">{counts(nb)}</span>
-                    </span>
-                  </button>
-                  <button
-                    className="tb"
-                    aria-label={`More options for ${nb.title || 'Untitled'}`}
-                    onClick={(e) => setCardMenu({ anchor: e.currentTarget, node: nb })}
-                  >
-                    <MoreVertical size={18} aria-hidden />
-                  </button>
-                </div>
+                <Book key={nb.id} nb={nb} sub={counts(nb)} onOpen={() => setHomeFolder(nb.id)} onMore={(anchor) => setCardMenu({ anchor, node: nb })} />
               ))}
             </div>
           )
@@ -479,15 +485,9 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
         {notebooks.length > 0 && (
           <>
             <h2>Notebooks</h2>
-            <div className="cards">
+            <div className="books">
               {notebooks.map((nb) => (
-                <button key={nb.id} className="card card-nb" onClick={() => openNotebook(nb, tree)}>
-                  <span className="nb-bar" style={{ background: nb.color }} />
-                  <span className="card-text">
-                    <span className="card-title">{nb.title || 'Untitled'}</span>
-                    <span className="card-meta">{counts(nb)}</span>
-                  </span>
-                </button>
+                <Book key={nb.id} nb={nb} sub={counts(nb)} onOpen={() => openNotebook(nb, tree)} />
               ))}
             </div>
           </>

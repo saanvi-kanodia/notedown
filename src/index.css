@@ -982,9 +982,41 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .card-title { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-snip { min-height: 2.9em; color: var(--muted); font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .card-foot { margin-top: auto; padding-top: 4px; font-variant-numeric: tabular-nums; }
-.card-nb { flex-direction: row; align-items: center; gap: 12px; cursor: pointer; }
-.nb-bar { width: 6px; min-height: 38px; align-self: stretch; border-radius: 3px; flex: none; }
-.card-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* Notebooks on Home are spiral notebooks: every cover is the same grainy white paper, whatever the theme, so the ink on it is
+   fixed too. The grain is a small tile of noise laid over the white; the notebook's colour is only the dot beside the counts. */
+.books { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 156px)); gap: 16px; }
+.book { position: relative; min-width: 0; }
+.book-open {
+  position: relative; display: flex; flex-direction: column; gap: 8px; width: 100%; aspect-ratio: 10 / 11; padding: 16px 14px 12px 26px;
+  border: 0; border-radius: 8px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.3 0 0 0 0 0.29 0.9 0 0 0 -0.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23n%29'/%3E%3C/svg%3E"), linear-gradient(155deg, #fbfaf8, #eeece7);
+  box-shadow: inset 0 0 0 1px rgb(40 38 34 / 0.16), 0 1px 2px rgb(0 0 0 / 0.14), 0 8px 16px -10px rgb(0 0 0 / 0.4);
+  color: #2b2a27; text-align: left;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+/* The spiral: a column of punched holes down the left, each with a loop of wire that wraps out past the edge of the cover.
+   One hole and loop are drawn as a tile and spaced evenly, so no loop is ever cut off at the top or bottom. */
+.book-open::before {
+  content: ''; position: absolute; top: 9px; bottom: 9px; left: -5px; width: 22px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='12' viewBox='0 0 22 12'%3E%3Ccircle cx='16' cy='6.6' r='2.7' fill='%232b2a27' fill-opacity='.7'/%3E%3Cpath d='M16.4 6.2C13 3.2 6 2.6 2.4 5.2' fill='none' stroke='%2355585e' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M16.4 6.2C13 3.2 6 2.6 2.4 5.2' fill='none' stroke='%23d8dbe0' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 22px 12px no-repeat space;
+  filter: drop-shadow(0 1px 0.5px rgb(0 0 0 / 0.3));
+}
+.book-title { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-family: var(--font-head); font-size: 15px; line-height: 1.25; font-weight: 650; }
+.book-sub { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: auto; color: #5f5d58; font-size: 12px; line-height: 1.3; }
+.book-sub .swatch-nb { flex: none; width: 8px; height: 8px; }
+.book-count { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A cover with a ⋮ menu (phones) gives its bottom-right corner to the button; the counts stop short of it. */
+.book.has-more .book-open { padding-right: 8px; }
+.book.has-more .book-sub { padding-right: 20px; }
+.book-more, .book-more:hover { position: absolute; right: 2px; bottom: 4px; color: #4a4944; }
+.book-more:hover { background: rgb(40 38 34 / 0.1); }
+@media (hover: hover) {
+  .book-open:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgb(40 38 34 / 0.22), 0 2px 3px rgb(0 0 0 / 0.14), 0 14px 22px -12px rgb(0 0 0 / 0.5); }
+}
+@media (prefers-reduced-motion: reduce) { .book-open { transition: none; } .book-open:hover { transform: none; } }
+.m-home .books { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 8px 2px 0; }
+.m-home .book-open { aspect-ratio: 20 / 21; }
+.m-home .book-title { font-size: 16px; }
 
 .settings-body { min-width: 0; }
 .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(144px, 100%), 1fr)); gap: 12px; }
@@ -1444,7 +1476,6 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .m-doc-row-text, .m-folder-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .m-doc-row-title, .m-folder-name { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-doc-row-sub, .m-folder-sub { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.m-folder-swatch { width: 14px; height: 14px; border-radius: 4px; flex: none; }
 .m-folder-head {
   display: flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 -6px 10px;
 }
