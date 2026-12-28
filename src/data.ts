@@ -92,6 +92,6 @@ export function useApplyPrefs(prefs: Prefs) {
     if (prefs.ready) applyPageFont(prefs.font)
     localStorage.setItem('nd-theme', prefs.theme)
     const meta = document.querySelector('meta[name="theme-color"]')
-    meta?.setAttribute('content', prefs.theme === 'space' || prefs.theme === 'ocean' ? '#000000' : '#ffffff')
+    meta?.setAttribute('content', prefs.theme === 'dark' ? '#191919' : prefs.theme === 'space' || prefs.theme === 'ocean' ? '#000000' : '#ffffff')
   }, [prefs.theme, prefs.font, prefs.ready])
 }

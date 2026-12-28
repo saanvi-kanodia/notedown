@@ -1,5 +1,6 @@
-import { ChevronRight, Columns2, FileText, GripHorizontal, House, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Settings, Trash2 } from 'lucide-react'
+import { ChevronRight, Columns2, FileText, GripHorizontal, House, MoreHorizontal, MoreVertical, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Settings, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { moveToTrash, newChild, newNotebook } from '../actions'
 import { canHold, moveNode, renameNode, type TreeNode } from '../db'
 import type { Tree } from '../data'
@@ -8,22 +9,32 @@ import { Menu } from './Popups'
 import { Logo } from './Logo'
 import { Wordmark } from './Wordmark'
 
-export function Sidebar({ tree }: { tree: Tree | undefined }) {
+export function Sidebar({ tree, mobile = false, onNavigate }: { tree: Tree | undefined; mobile?: boolean; onNavigate?: () => void }) {
   const route = useRoute()
   const notebooks = tree?.kids(null) ?? []
+  const nav = () => {
+    useUI.getState().setHomeFolder(null)
+    onNavigate?.()
+  }
   return (
-    <nav className="side" aria-label="Notebooks">
+    <nav className={`side${mobile ? ' side-drawer' : ''}`} aria-label="Notebooks">
       <div className="side-top">
         <Wordmark />
-        <button className="tb" aria-label="Hide sidebar" title="Hide sidebar  ⌘\" onClick={() => useUI.getState().setSide(false)}>
-          <PanelLeftClose size={17} aria-hidden />
-        </button>
+        {mobile ? (
+          <button className="tb" aria-label="Close menu" title="Close menu" onClick={onNavigate}>
+            <X size={20} aria-hidden />
+          </button>
+        ) : (
+          <button className="tb" aria-label="Hide sidebar" title="Hide sidebar  ⌘\" onClick={() => useUI.getState().setSide(false)}>
+            <PanelLeftClose size={17} aria-hidden />
+          </button>
+        )}
       </div>
-      <a className="nav-link" href="#/" aria-current={route.name === 'home' ? 'page' : undefined}>
+      <a className="nav-link" href="#/" aria-current={route.name === 'home' ? 'page' : undefined} onClick={nav}>
         <House size={16} aria-hidden />
         Home
       </a>
-      <a className="nav-link" href="#/notes" aria-current={route.name === 'notes' ? 'page' : undefined}>
+      <a className="nav-link" href="#/notes" aria-current={route.name === 'notes' ? 'page' : undefined} onClick={onNavigate}>
         <LayoutDashboard size={16} aria-hidden />
         Quick notes
       </a>
@@ -37,20 +48,53 @@ export function Sidebar({ tree }: { tree: Tree | undefined }) {
       {tree && (
         <ul role="tree" aria-label="Notebooks" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
           {notebooks.map((n) => (
-            <Branch key={n.id} node={n} tree={tree} depth={0} currentId={route.name === 'page' ? route.id : undefined} />
+            <Branch key={n.id} node={n} tree={tree} depth={0} currentId={route.name === 'page' ? route.id : undefined} mobile={mobile} onNavigate={onNavigate} />
           ))}
         </ul>
       )}
       <div style={{ flex: 1, minHeight: 24 }} />
-      <a className="nav-link" href="#/trash" aria-current={route.name === 'trash' ? 'page' : undefined}>
+      <a className="nav-link" href="#/trash" aria-current={route.name === 'trash' ? 'page' : undefined} onClick={onNavigate}>
         <Trash2 size={16} aria-hidden />
         Trash
       </a>
-      <a className="nav-link" href="#/settings" aria-current={route.name === 'settings' ? 'page' : undefined}>
+      <a className="nav-link" href="#/settings" aria-current={route.name === 'settings' ? 'page' : undefined} onClick={onNavigate}>
         <Settings size={16} aria-hidden />
         Settings
       </a>
     </nav>
+  )
+}
+
+/** Slide-over navigation drawer on mobile. */
+export function MobileDrawer({ tree }: { tree: Tree | undefined }) {
+  const open = useUI((s) => s.drawerOpen)
+  const close = () => useUI.getState().setDrawer(false)
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        close()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
+  return createPortal(
+    <div
+      className={`drawer-wrap${open ? ' open' : ''}`}
+      aria-hidden={!open}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+    >
+      <div className="drawer-panel" role="dialog" aria-modal="true" aria-label="Navigation">
+        {open && <Sidebar tree={tree} mobile onNavigate={close} />}
+      </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -82,7 +126,21 @@ function placeBy(node: TreeNode, tree: Tree, drop: Drop, id: string) {
   return moveNode(id, node.parentId, drop === 'before' ? node.id : (sibs[i + 1]?.id ?? null))
 }
 
-function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; depth: number; currentId?: string }) {
+function Branch({
+  node,
+  tree,
+  depth,
+  currentId,
+  mobile = false,
+  onNavigate,
+}: {
+  node: TreeNode
+  tree: Tree
+  depth: number
+  currentId?: string
+  mobile?: boolean
+  onNavigate?: () => void
+}) {
   const [drop, setDrop] = useState<Drop | null>(null)
   const expanded = useUI((s) => !!s.expanded[node.id])
   const toggle = useUI((s) => s.toggle)
@@ -118,9 +176,11 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
 
   // ⌥-click opens the page beside the one you are reading.
   const open = (e?: { altKey: boolean }) => {
-    if (e?.altKey && besideable) openBeside(node.id)
-    else if (node.kind === 'page') go(`/page/${node.id}`)
-    else toggle(node.id)
+    if (!mobile && e?.altKey && besideable) openBeside(node.id)
+    else if (node.kind === 'page') {
+      go(`/page/${node.id}`)
+      onNavigate?.()
+    } else toggle(node.id)
   }
 
   const childLabel = node.kind === 'notebook' ? 'New section' : node.kind === 'section' ? 'New page' : 'New subpage'
@@ -206,17 +266,19 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
         )}
         {!renaming && (
           <span className={`acts${menuAt ? ' open' : ''}`}>
-            <button
-              className="tb sm"
-              aria-label={childLabel}
-              title={childLabel}
-              onClick={(e) => {
-                e.stopPropagation()
-                void newChild(node)
-              }}
-            >
-              <Plus size={14} aria-hidden />
-            </button>
+            {!mobile && (
+              <button
+                className="tb sm"
+                aria-label={childLabel}
+                title={childLabel}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  void newChild(node)
+                }}
+              >
+                <Plus size={14} aria-hidden />
+              </button>
+            )}
             <button
               className="tb sm"
               aria-label="More"
@@ -226,7 +288,7 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
                 setMenuAt(menuAt ? null : e.currentTarget)
               }}
             >
-              <MoreHorizontal size={14} aria-hidden />
+              {mobile ? <MoreVertical size={15} aria-hidden /> : <MoreHorizontal size={14} aria-hidden />}
             </button>
           </span>
         )}
@@ -236,9 +298,16 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
           anchor={menuAt}
           onClose={() => setMenuAt(null)}
           items={[
-            { label: childLabel, icon: <Plus size={15} aria-hidden />, run: () => void newChild(node) },
+            {
+              label: childLabel,
+              icon: <Plus size={15} aria-hidden />,
+              run: () => {
+                void newChild(node)
+                if (mobile && node.kind !== 'notebook') onNavigate?.()
+              },
+            },
             { label: 'Rename', icon: <Pencil size={15} aria-hidden />, run: () => setRenaming(node.id) },
-            ...(besideable ? [{ label: 'Open in split view', icon: <Columns2 size={15} aria-hidden />, run: () => openBeside(node.id) }] : []),
+            ...(!mobile && besideable ? [{ label: 'Open in split view', icon: <Columns2 size={15} aria-hidden />, run: () => openBeside(node.id) }] : []),
             'sep',
             { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, currentId) },
           ]}
@@ -248,7 +317,13 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
         <div className="row row-empty" style={{ '--depth': depth + 1 } as React.CSSProperties}>
           <span className="twisty-gap" />
           <span className="label untitled">{node.kind === 'notebook' ? 'No sections' : 'No pages'}</span>
-          <button className="tb sm row-empty-add" onClick={() => void newChild(node)}>
+          <button
+            className="tb sm row-empty-add"
+            onClick={() => {
+              void newChild(node)
+              if (mobile && node.kind !== 'notebook') onNavigate?.()
+            }}
+          >
             <Plus size={13} aria-hidden />
             {node.kind === 'notebook' ? 'Section' : 'Page'}
           </button>
@@ -257,7 +332,7 @@ function Branch({ node, tree, depth, currentId }: { node: TreeNode; tree: Tree; 
       {expanded && hasKids && (
         <ul role="group" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2, marginTop: 2 }}>
           {kids.map((k) => (
-            <Branch key={k.id} node={k} tree={tree} depth={depth + 1} currentId={currentId} />
+            <Branch key={k.id} node={k} tree={tree} depth={depth + 1} currentId={currentId} mobile={mobile} onNavigate={onNavigate} />
           ))}
         </ul>
       )}

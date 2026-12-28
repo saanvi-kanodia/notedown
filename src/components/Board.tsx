@@ -39,7 +39,7 @@ import {
   useNotes,
   type Draft,
 } from '../notes'
-import { go, useUI } from '../store'
+import { go, useIsMobile, useUI } from '../store'
 import { Menu, Popover } from './Popups'
 import { edited } from './Views'
 
@@ -65,9 +65,28 @@ const shortName = (n: Pick<QuickNote, 'title' | 'body' | 'items'>) =>
 export function BoardView({ archive }: { archive: boolean }) {
   const notes = useNotes()
   const labels = useLabels()
+  const mobile = useIsMobile()
+  const compose = useUI((s) => s.compose)
+  const setCompose = useUI((s) => s.setCompose)
   const [filter, setFilter] = useState<string | null>(null)
   const [editLabels, setEditLabels] = useState(false)
+  const [fabMenu, setFabMenu] = useState<HTMLElement | null>(null)
   const activeFilter = filter && labels.includes(filter) ? filter : null
+
+  const startMobileNote = useCallback(
+    async (checklist: boolean) => {
+      const created = await addNote(emptyDraft(checklist, activeFilter ? [activeFilter] : []))
+      useUI.getState().setOpenNote(created.id)
+    },
+    [activeFilter],
+  )
+
+  useEffect(() => {
+    if (!mobile || archive || !compose) return
+    const kind = compose
+    setCompose(null)
+    void startMobileNote(kind === 'checklist')
+  }, [mobile, archive, compose, setCompose, startMobileNote])
 
   const shown = (notes ?? []).filter((n) => n.archived === archive && (!activeFilter || n.labels.includes(activeFilter)))
   const pinned = archive ? [] : shown.filter((n) => n.pinned)
@@ -81,7 +100,7 @@ export function BoardView({ archive }: { archive: boolean }) {
           {archive ? (
             <a className="ghost" href="#/notes">
               <ArrowLeft size={16} aria-hidden />
-              Back to notes
+              {mobile ? 'Notes' : 'Back to notes'}
             </a>
           ) : (
             <a className="ghost" href="#/notes/archive">
@@ -91,7 +110,7 @@ export function BoardView({ archive }: { archive: boolean }) {
           )}
         </div>
 
-        {!archive && <Composer defaultLabel={activeFilter} />}
+        {!archive && !mobile && <Composer defaultLabel={activeFilter} />}
 
         {labels.length > 0 && (
           <div className="label-chips" role="group" aria-label="Show notes with a label">
@@ -123,16 +142,39 @@ export function BoardView({ archive }: { archive: boolean }) {
         {pinned.length > 0 && (
           <section aria-label="Pinned">
             <h2 className="board-h">Pinned</h2>
-            <Masonry notes={pinned} />
+            <Masonry notes={pinned} mobile={mobile} />
           </section>
         )}
         {others.length > 0 && (
           <section aria-label={pinned.length ? 'Others' : archive ? 'Archived notes' : 'Notes'}>
             {pinned.length > 0 && <h2 className="board-h">Others</h2>}
-            <Masonry notes={others} />
+            <Masonry notes={others} mobile={mobile} />
           </section>
         )}
       </div>
+      {mobile && !archive && (
+        <>
+          <button
+            className="m-fab"
+            aria-label="New quick note"
+            aria-haspopup="menu"
+            aria-expanded={!!fabMenu}
+            onClick={(e) => setFabMenu(fabMenu ? null : e.currentTarget)}
+          >
+            <Plus size={24} aria-hidden />
+          </button>
+          {fabMenu && (
+            <Menu
+              anchor={fabMenu}
+              onClose={() => setFabMenu(null)}
+              items={[
+                { label: 'Quick note', icon: <AlignLeft size={16} aria-hidden />, run: () => void startMobileNote(false) },
+                { label: 'Checklist', icon: <SquareCheck size={16} aria-hidden />, run: () => void startMobileNote(true) },
+              ]}
+            />
+          )}
+        </>
+      )}
       {editLabels && <LabelsDialog onClose={() => setEditLabels(false)} />}
     </div>
   )
@@ -142,17 +184,19 @@ const CARD_MIN = 236
 const GAP = 16
 
 /** Cards in columns, placed left to right so the newest note sits top left. */
-function Masonry({ notes }: { notes: QuickNote[] }) {
+function Masonry({ notes, mobile = false }: { notes: QuickNote[]; mobile?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [cols, setCols] = useState(3)
+  const [cols, setCols] = useState(mobile ? 2 : 3)
   useLayoutEffect(() => {
     const el = ref.current!
-    const fit = () => setCols(Math.max(1, Math.floor((el.clientWidth + GAP) / (CARD_MIN + GAP))))
+    const min = mobile ? 148 : CARD_MIN
+    const gap = mobile ? 10 : GAP
+    const fit = () => setCols(Math.max(1, Math.floor((el.clientWidth + gap) / (min + gap))))
     fit()
     const ro = new ResizeObserver(fit)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [mobile])
   const columns: QuickNote[][] = Array.from({ length: cols }, () => [])
   notes.forEach((n, i) => columns[i % cols].push(n))
   return (
@@ -633,6 +677,7 @@ export function NoteDialogHost() {
 }
 
 function NoteDialog({ id }: { id: string }) {
+  const mobile = useIsMobile()
   const setOpenNote = useUI((s) => s.setOpenNote)
   const [note, setNote] = useState<QuickNote | null | undefined>(undefined)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -711,10 +756,18 @@ function NoteDialog({ id }: { id: string }) {
 
   return createPortal(
     <div
-      className="overlay note-overlay"
+      className={`overlay note-overlay${mobile ? ' m-note-overlay' : ''}`}
       onMouseDown={(e) => e.target === e.currentTarget && void close()}
     >
       <div ref={dialogRef} tabIndex={-1} className="note-dialog nf qn-color" data-color={draft.color ?? undefined} role="dialog" aria-modal="true" aria-label={shortName(draft)}>
+        {mobile && (
+          <div className="m-note-top">
+            <button className="m-bar-btn" aria-label="Back to quick notes" onClick={() => void close()}>
+              <ArrowLeft size={21} aria-hidden />
+            </button>
+            <span className="nf-edited">{edited(note.updatedAt)}</span>
+          </div>
+        )}
         <NoteForm
           draft={draft}
           autoFocus={note.items ? undefined : 'body'}
@@ -746,12 +799,14 @@ function NoteDialog({ id }: { id: string }) {
             </>
           }
           footer={
-            <>
-              <span className="nf-edited">{edited(note.updatedAt)}</span>
-              <button className="ghost" onClick={() => void close()}>
-                Close
-              </button>
-            </>
+            !mobile ? (
+              <>
+                <span className="nf-edited">{edited(note.updatedAt)}</span>
+                <button className="ghost" onClick={() => void close()}>
+                  Close
+                </button>
+              </>
+            ) : null
           }
         />
       </div>

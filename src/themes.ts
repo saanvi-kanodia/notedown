@@ -1,4 +1,4 @@
-export type ThemeId = 'white' | 'space' | 'forest' | 'mountain' | 'ocean'
+export type ThemeId = 'white' | 'dark' | 'space' | 'forest' | 'mountain' | 'ocean'
 
 export interface Backdrop {
   id: string
@@ -68,7 +68,8 @@ export const THEMES: Theme[] = [
       { id: 'ocean-long-exposure', title: 'Slow water at dusk', credit: 'Haleiwa, Hawaii. Photo: Jeremy Bishop, CC0' },
     ],
   },
-  { id: 'white', name: 'White', note: 'Plain and bright', backdrops: [] },
+  { id: 'white', name: 'Light', note: 'Plain and bright', backdrops: [] },
+  { id: 'dark', name: 'Dark', note: 'Plain and dark', backdrops: [] },
 ]
 
 export const themeById = (id: string) => THEMES.find((t) => t.id === id) ?? THEMES[0]
