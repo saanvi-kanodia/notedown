@@ -14,6 +14,10 @@
         document.documentElement.dataset.theme = t || 'forest';
         // Pages can be solid instead of glass.
         if (localStorage.getItem('nd-glass') === 'off') document.documentElement.dataset.glass = 'off';
+        var fr = Number(localStorage.getItem('nd-frost'));
+        if (!Number.isNaN(fr) && localStorage.getItem('nd-frost') !== null) {
+          document.documentElement.style.setProperty('--frost', String(Math.min(100, Math.max(0, fr)) / 100));
+        }
         // A Google page font goes in before the first paint, so pages do not flash the default font.
         var f = JSON.parse(localStorage.getItem('nd-font') || 'null');
         if (f && f.href && f.stack) {

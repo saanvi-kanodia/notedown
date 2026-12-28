@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { db, isHidden, setSetting, type TreeNode } from './db'
 import { applyPageFont } from './fonts'
-import { themeById, type PageFont, type ThemeId } from './themes'
+import { backdropUrl, themeById, type PageFont, type ThemeId } from './themes'
 
 export interface Tree {
   all: TreeNode[]
@@ -85,6 +85,65 @@ export function useCustomBackdropUrl() {
   return url
 }
 
+/** Active backdrop image URL (preset or custom uploaded photo), plus object-position. */
+export function useActiveBackdrop(prefs: Prefs) {
+  const b = currentBackdrop(prefs)
+  const custom = useCustomBackdropUrl()
+  if (!b) return null
+  const src = b.id === 'custom' ? custom : backdropUrl(b.id)
+  if (!src) return null
+  return { src, position: 'position' in b ? b.position : undefined }
+}
+
+/** Samples the average colour of the active backdrop image (including custom uploads) so overlays dynamically harmonize with it. */
+export function useBackdropTint(src: string | null) {
+  const [tint, setTint] = useState<string | null>(null)
+  useEffect(() => {
+    if (!src) {
+      document.documentElement.style.removeProperty('--photo-tint')
+      return
+    }
+    let alive = true
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      if (!alive) return
+      try {
+        const c = document.createElement('canvas')
+        c.width = 16
+        c.height = 16
+        const g = c.getContext('2d', { willReadFrequently: true })
+        if (!g) return
+        g.drawImage(img, 0, 0, 16, 16)
+        const d = g.getImageData(0, 0, 16, 16).data
+        let r = 0, gr = 0, b = 0, n = 0
+        for (let i = 0; i < d.length; i += 4) {
+          r += d[i]
+          gr += d[i + 1]
+          b += d[i + 2]
+          n++
+        }
+        if (n) {
+          // Deepen the sampled colour into a calm, legible overlay tint.
+          const tr = Math.round((r / n) * 0.32)
+          const tg = Math.round((gr / n) * 0.32)
+          const tb = Math.round((b / n) * 0.32)
+          const value = `${tr} ${tg} ${tb}`
+          document.documentElement.style.setProperty('--photo-tint', value)
+          setTint(value)
+        }
+      } catch {
+        document.documentElement.style.removeProperty('--photo-tint')
+      }
+    }
+    img.src = src
+    return () => {
+      alive = false
+    }
+  }, [src])
+  return tint
+}
+
 export function useApplyPrefs(prefs: Prefs) {
   useEffect(() => {
     document.documentElement.dataset.theme = prefs.theme
@@ -92,6 +151,15 @@ export function useApplyPrefs(prefs: Prefs) {
     if (prefs.ready) applyPageFont(prefs.font)
     localStorage.setItem('nd-theme', prefs.theme)
     const meta = document.querySelector('meta[name="theme-color"]')
-    meta?.setAttribute('content', prefs.theme === 'dark' ? '#191919' : prefs.theme === 'space' || prefs.theme === 'ocean' ? '#000000' : '#ffffff')
+    meta?.setAttribute(
+      'content',
+      prefs.theme === 'dark' || prefs.theme === 'space' || prefs.theme === 'ocean'
+        ? '#151618'
+        : prefs.theme === 'forest'
+          ? '#f3f5f2'
+          : prefs.theme === 'mountain'
+            ? '#f3f5f8'
+            : '#ffffff',
+    )
   }, [prefs.theme, prefs.font, prefs.ready])
 }

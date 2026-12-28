@@ -33,6 +33,7 @@ import { BUILTIN_FONTS, ensureFont, FONT_GROUPS, fontByStack, fontStack, GOOGLE_
 import { usePen } from './drawing'
 import { useInkMode } from './pageink'
 import { pickImage } from './slash'
+import { isDarkTheme } from './colors'
 import { addSticky } from './stickies'
 
 export type MobileSheet = null | 'format' | 'insert'
@@ -391,9 +392,9 @@ export function MobileFormatSheet({
     c().setFontFamily(stack).run()
   }
 
-  const theme = document.documentElement.dataset.theme ?? 'forest'
+  const dark = isDarkTheme(document.documentElement.dataset.theme ?? 'forest')
   const visibleTextColors = TEXT_COLORS.filter(
-    (t) => !(t.label === 'White' && theme === 'white') && !(t.label === 'Black' && (theme === 'space' || theme === 'ocean' || theme === 'dark')),
+    (t) => !(t.label === 'White' && !dark) && !(t.label === 'Black' && dark),
   )
 
   return createPortal(

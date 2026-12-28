@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowDown, ArrowLeft, Check, Download, FileText, Folder, FolderPlus, LayoutGrid, List, MoreVertical, Notebook, Pencil, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, Check, Download, FileCode2, FileText, Folder, FolderPlus, LayoutGrid, List, MoreVertical, Notebook, Palette, Pencil, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { exportBackup, importBackup } from '../backup'
 import { useEffect, useRef, useState } from 'react'
@@ -10,7 +10,8 @@ import { currentBackdrop, setBackdrop, setTheme, useCustomBackdropUrl, usePrefs,
 import { go, useIsMobile, useUI } from '../store'
 import { backdropThumb, THEMES, type PageFont, type Theme } from '../themes'
 import { deleteNoteForever, restoreNote, useTrashedNotes } from '../notes'
-import { Menu } from './Popups'
+import { exportPage } from '../export'
+import { Menu, NotebookColorDialog } from './Popups'
 
 const dateFmt = (t: number) =>
   new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
@@ -27,10 +28,33 @@ export function edited(t: number) {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-export function HomeView({ tree }: { tree: Tree }) {
-  const mobile = useIsMobile()
-  if (mobile) return <MobileHomeView tree={tree} />
-  return <DesktopHomeView tree={tree} />
+/** Desaturates (~25%) and deepens a hex colour into muted book cloth so white 92%/70% cover text always reads cleanly. */
+function toBookCloth(hex?: string) {
+  const fallback = '#636568'
+  if (!hex || !hex.startsWith('#')) return fallback
+  const raw = hex.slice(1)
+  const full = raw.length === 3 ? raw.split('').map((c) => c + c).join('') : raw
+  if (full.length !== 6) return fallback
+  const r = parseInt(full.slice(0, 2), 16) / 255
+  const g = parseInt(full.slice(2, 4), 16) / 255
+  const b = parseInt(full.slice(4, 6), 16) / 255
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return fallback
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const d = max - min
+  const l = (max + min) / 2
+  let h = 0
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1))
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d) % 6
+    else if (max === g) h = (b - r) / d + 2
+    else h = (r - g) / d + 4
+    h = Math.round(h * 60)
+    if (h < 0) h += 360
+  }
+  const sCloth = Math.round(s * 0.74 * 100)
+  const lCloth = Math.round(Math.max(0.24, Math.min(0.44, l * 0.76)) * 100)
+  return `hsl(${h} ${sCloth}% ${lCloth}%)`
 }
 
 type HomeSort = 'updated' | 'title' | 'created'
@@ -40,18 +64,26 @@ const SORT_LABELS: Record<HomeSort, string> = {
   created: 'Last created',
 }
 
-function MobileHomeView({ tree }: { tree: Tree }) {
+export function HomeView({ tree }: { tree: Tree }) {
+  const mobile = useIsMobile()
   const homeFolder = useUI((s) => s.homeFolder)
   const setHomeFolder = useUI((s) => s.setHomeFolder)
+
+  // Custom drag order on desktop; shared sort + grid/list layout across both desktop and mobile.
+  const order = useLiveQuery(() => db.settings.get('homeOrder').then((r) => (r?.value as string[] | undefined) ?? null), [])
   const [sort, setSort] = useState<HomeSort>(() => (localStorage.getItem('nd-home-sort') as HomeSort) || 'updated')
   const [layout, setLayout] = useState<'grid' | 'list'>(() => (localStorage.getItem('nd-home-layout') === 'list' ? 'list' : 'grid'))
   const [sortMenu, setSortMenu] = useState<HTMLElement | null>(null)
   const [cardMenu, setCardMenu] = useState<{ anchor: HTMLElement; node: TreeNode } | null>(null)
   const [renamingNode, setRenamingNode] = useState<TreeNode | null>(null)
+  const [colorNode, setColorNode] = useState<TreeNode | null>(null)
+  const [drag, setDrag] = useState<string | null>(null)
+  const [dropAt, setDropAt] = useState<{ id: string; side: 'before' | 'after' } | null>(null)
 
   const pickSort = (next: HomeSort) => {
     setSort(next)
     localStorage.setItem('nd-home-sort', next)
+    if (order) void db.settings.delete('homeOrder')
   }
   const toggleLayout = () => {
     const next = layout === 'grid' ? 'list' : 'grid'
@@ -59,24 +91,57 @@ function MobileHomeView({ tree }: { tree: Tree }) {
     localStorage.setItem('nd-home-layout', next)
   }
 
-  // Pages shown either across all notebooks or inside the selected folder/notebook/section.
+  // Folder drilldown (null = main Home, 'root' = mobile Notebooks list, or a notebook/section id).
   const folderNode = homeFolder && homeFolder !== 'root' ? tree.byId.get(homeFolder) : undefined
   const activeFolder = homeFolder === 'root' ? 'root' : folderNode && tree.visible(folderNode) ? folderNode : null
 
   const allPages = tree.all.filter((n) => n.kind === 'page' && tree.visible(n))
-  const sortedPages = (list: TreeNode[]) =>
+  const sortedList = (list: TreeNode[]) =>
     [...list].sort((a, b) => {
       if (sort === 'title') return (a.title || 'Untitled').localeCompare(b.title || 'Untitled', undefined, { sensitivity: 'base' })
       if (sort === 'created') return b.createdAt - a.createdAt
       return b.updatedAt - a.updatedAt
     })
 
-  const visiblePages = activeFolder === null ? sortedPages(allPages) : activeFolder === 'root' ? [] : sortedPages(tree.kids(activeFolder.id).filter((k) => k.kind === 'page'))
-  const ids = visiblePages.map((p) => p.id).join(',')
+  const basePages =
+    activeFolder === null
+      ? sortedList(allPages)
+      : activeFolder === 'root' || activeFolder.kind === 'notebook'
+        ? []
+        : sortedList(tree.kids(activeFolder.id).filter((k) => k.kind === 'page'))
+
+  const placed = !activeFolder && order ? order.map((id) => basePages.find((p) => p.id === id)).filter((p): p is TreeNode => !!p) : []
+  const visiblePages = placed.length ? [...placed, ...basePages.filter((p) => !placed.includes(p))] : basePages
+
+  const arrange = (id: string, target: string, side: 'before' | 'after') => {
+    if (id === target) return
+    const ids = visiblePages.map((n) => n.id).filter((x) => x !== id)
+    const i = ids.indexOf(target)
+    ids.splice(side === 'before' ? i : i + 1, 0, id)
+    void setSetting('homeOrder', ids)
+  }
+
+  // Also fetch snippets for the top 3 peeking pages of each section when browsing inside a notebook.
+  const peekIds =
+    activeFolder && activeFolder !== 'root' && activeFolder.kind === 'notebook'
+      ? tree
+          .kids(activeFolder.id)
+          .filter((k) => k.kind === 'section')
+          .flatMap((sec) =>
+            tree
+              .kids(sec.id)
+              .filter((k) => k.kind === 'page')
+              .sort((a, b) => b.updatedAt - a.updatedAt)
+              .slice(0, 3)
+              .map((p) => p.id),
+          )
+      : []
+
+  const ids = [...new Set([...visiblePages.map((n) => n.id), ...peekIds])].join(',')
   const texts = useLiveQuery(
     async () => {
       const docs = await db.docs.bulkGet(ids ? ids.split(',') : [])
-      return new Map(docs.filter((d) => !!d).map((d) => [d!.id, d!.text.slice(0, 260)]))
+      return new Map(docs.filter((d) => !!d).map((d) => [d!.id, d!.text.slice(0, 220)]))
     },
     [ids],
   )
@@ -98,16 +163,26 @@ function MobileHomeView({ tree }: { tree: Tree }) {
   const goUp = () => {
     if (!activeFolder || activeFolder === 'root') setHomeFolder(null)
     else if (activeFolder.parentId) setHomeFolder(activeFolder.parentId)
-    else setHomeFolder('root')
+    else setHomeFolder(null)
+  }
+
+  const createInActive = () => {
+    if (!activeFolder || activeFolder === 'root') return
+    void newChild(activeFolder).then((child) => {
+      if (child.kind === 'section') {
+        useUI.getState().setRenaming(null)
+        setRenamingNode(child)
+      }
+    })
   }
 
   return (
-    <div className="sheet home m-home">
-      <div className="view m-home-view">
+    <div className="sheet home">
+      <div className="view home-view">
         {activeFolder ? (
           <div className="m-folder-head">
             <button className="tb" aria-label="Back" onClick={goUp}>
-              <ArrowLeft size={20} aria-hidden />
+              <ArrowLeft size={19} aria-hidden />
             </button>
             <h1 className="m-folder-title">{activeFolder === 'root' ? 'Notebooks' : activeFolder.title || 'Untitled'}</h1>
             {activeFolder === 'root' ? (
@@ -123,79 +198,63 @@ function MobileHomeView({ tree }: { tree: Tree }) {
               >
                 <FolderPlus size={20} aria-hidden />
               </button>
-            ) : (
+            ) : mobile ? (
               <button
                 className="tb"
                 aria-label={activeFolder.kind === 'notebook' ? 'New section' : 'New page'}
-                onClick={() =>
-                  void newChild(activeFolder).then((child) => {
-                    if (child.kind === 'section') {
-                      useUI.getState().setRenaming(null)
-                      setRenamingNode(child)
-                    }
-                  })
-                }
+                onClick={createInActive}
               >
                 <Plus size={20} aria-hidden />
               </button>
+            ) : (
+              <button className="ghost" onClick={createInActive}>
+                <Plus size={15} aria-hidden />
+                {activeFolder.kind === 'notebook' ? 'New section' : 'New page'}
+              </button>
             )}
           </div>
+        ) : mobile ? (
+          <h1 className="sr-only">Home</h1>
         ) : (
-          <div className="m-sort-row">
-            <button
-              className="m-sort-btn"
-              aria-haspopup="menu"
-              aria-expanded={!!sortMenu}
-              onClick={(e) => setSortMenu(sortMenu ? null : e.currentTarget)}
-            >
-              <span>{SORT_LABELS[sort]}</span>
-              <ArrowDown size={15} aria-hidden />
-            </button>
-            {sortMenu && (
-              <Menu
-                anchor={sortMenu}
-                onClose={() => setSortMenu(null)}
-                items={(['updated', 'title', 'created'] as HomeSort[]).map((k) => ({
-                  label: SORT_LABELS[k],
-                  checked: sort === k,
-                  run: () => pickSort(k),
-                }))}
-              />
-            )}
-            <button
-              className="tb"
-              aria-label={layout === 'grid' ? 'Switch to list view' : 'Switch to grid view'}
-              title={layout === 'grid' ? 'List view' : 'Grid view'}
-              onClick={toggleLayout}
-            >
-              {layout === 'grid' ? <List size={20} aria-hidden /> : <LayoutGrid size={20} aria-hidden />}
-            </button>
+          <div className="view-head">
+            <h1>Home</h1>
           </div>
         )}
 
         {activeFolder === 'root' && (
           notebooks.length === 0 ? (
-            <p className="empty m-empty">No notebooks yet.</p>
+            <p className="empty">No notebooks yet.</p>
           ) : (
-            <div className="m-folder-list">
-              {notebooks.map((nb) => (
-                <div key={nb.id} className="m-folder-row">
-                  <button className="m-folder-main" onClick={() => setHomeFolder(nb.id)}>
-                    <span className="m-folder-swatch" style={{ background: nb.color }} aria-hidden />
-                    <span className="m-folder-text">
-                      <span className="m-folder-name">{nb.title || 'Untitled'}</span>
-                      <span className="m-folder-sub">{counts(nb)}</span>
+            <div className="cards cards-nb">
+              {notebooks.map((nb) => {
+                const cloth = toBookCloth(nb.color)
+                return (
+                  <div key={nb.id} className="card card-nb" style={{ '--nb-bg': cloth } as React.CSSProperties}>
+                    <button
+                      className="card-hit"
+                      aria-label={`Open notebook ${nb.title || 'Untitled'}`}
+                      onClick={() => setHomeFolder(nb.id)}
+                    />
+                    <span className="nb-spine" aria-hidden />
+                    <span className="nb-cover-body">
+                      <span className="nb-cover-top">
+                        <button
+                          className="card-more"
+                          aria-label={`More options for ${nb.title || 'Untitled'}`}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setCardMenu({ anchor: e.currentTarget, node: nb })
+                          }}
+                        >
+                          <MoreVertical size={15} aria-hidden />
+                        </button>
+                      </span>
+                      <span className="nb-title">{nb.title || 'Untitled'}</span>
+                      <span className="nb-counts">{counts(nb)}</span>
                     </span>
-                  </button>
-                  <button
-                    className="tb"
-                    aria-label={`More options for ${nb.title || 'Untitled'}`}
-                    onClick={(e) => setCardMenu({ anchor: e.currentTarget, node: nb })}
-                  >
-                    <MoreVertical size={18} aria-hidden />
-                  </button>
-                </div>
-              ))}
+                  </div>
+                )
+              })}
             </div>
           )
         )}
@@ -203,27 +262,60 @@ function MobileHomeView({ tree }: { tree: Tree }) {
         {activeFolder && activeFolder !== 'root' && activeFolder.kind === 'notebook' && (
           (() => {
             const sections = tree.kids(activeFolder.id).filter((k) => k.kind === 'section')
-            if (sections.length === 0) return <p className="empty m-empty">No sections yet. Tap + to add one.</p>
+            if (sections.length === 0) {
+              return <p className="empty">No sections yet. {mobile ? 'Tap + to add one.' : 'Make one with New section.'}</p>
+            }
             return (
-              <div className="m-folder-list">
+              <div className="cards folder-cards">
                 {sections.map((sec) => {
-                  const secPages = tree.kids(sec.id).filter((k) => k.kind === 'page')
+                  const secPages = tree
+                    .kids(sec.id)
+                    .filter((k) => k.kind === 'page')
+                    .sort((a, b) => b.updatedAt - a.updatedAt)
+                  const peeks = secPages.slice(0, 3)
+                  const cloth = toBookCloth(sec.color ?? activeFolder.color)
                   return (
-                    <div key={sec.id} className="m-folder-row">
-                      <button className="m-folder-main" onClick={() => setHomeFolder(sec.id)}>
-                        <Folder size={20} style={{ color: sec.color ?? 'var(--muted)' }} aria-hidden />
-                        <span className="m-folder-text">
-                          <span className="m-folder-name">{sec.title || 'Untitled'}</span>
-                          <span className="m-folder-sub">{plural(secPages.length, 'page')}</span>
-                        </span>
-                      </button>
+                    <div
+                      key={sec.id}
+                      className="folder-card"
+                      style={{ '--nb-bg': cloth } as React.CSSProperties}
+                    >
                       <button
-                        className="tb"
-                        aria-label={`More options for ${sec.title || 'Untitled'}`}
-                        onClick={(e) => setCardMenu({ anchor: e.currentTarget, node: sec })}
-                      >
-                        <MoreVertical size={18} aria-hidden />
-                      </button>
+                        className="card-hit"
+                        aria-label={`Open folder ${sec.title || 'Untitled'}`}
+                        onClick={() => setHomeFolder(sec.id)}
+                      />
+                      <span className="folder-back" aria-hidden>
+                        <span className="folder-tab" />
+                      </span>
+                      <span className={`folder-peek count-${peeks.length}`} aria-hidden>
+                        {peeks.length > 0 ? (
+                          peeks.map((p, i) => (
+                            <span key={p.id} className={`folder-sheet sheet-${i}`}>
+                              <span className="fs-title">{p.title || 'Untitled'}</span>
+                              <span className="fs-body">{texts?.get(p.id) || 'Empty page'}</span>
+                            </span>
+                          ))
+                        ) : (
+                          <span className="folder-sheet empty-sheet" />
+                        )}
+                      </span>
+                      <span className="folder-front">
+                        <span className="folder-front-top">
+                          <button
+                            className="card-more"
+                            aria-label={`More options for ${sec.title || 'Untitled'}`}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setCardMenu({ anchor: e.currentTarget, node: sec })
+                            }}
+                          >
+                            <MoreVertical size={15} aria-hidden />
+                          </button>
+                        </span>
+                        <span className="folder-name">{sec.title || 'Untitled'}</span>
+                        <span className="folder-count">{plural(secPages.length, 'page')}</span>
+                      </span>
                     </div>
                   )
                 })}
@@ -233,71 +325,195 @@ function MobileHomeView({ tree }: { tree: Tree }) {
         )}
 
         {(activeFolder === null || (activeFolder !== 'root' && activeFolder.kind === 'section')) && (
-          visiblePages.length === 0 ? (
-            <p className="empty m-empty">No pages yet. Tap + to start writing.</p>
-          ) : layout === 'grid' ? (
-            <div className="m-doc-grid">
-              {visiblePages.map((n) => {
-                const path = pathOf(n, tree.byId)
-                const nb = path[0]
-                const snippet = texts?.get(n.id) ?? ''
-                return (
-                  <div key={n.id} className="m-doc-card">
-                    <a className="m-doc-thumb" href={`#/page/${n.id}`} data-paper={n.paper && n.paper !== 'plain' ? n.paper : undefined}>
-                      <span className="m-doc-paper">
-                        <span className="m-doc-p-title">{n.title || 'Untitled'}</span>
-                        <span className="m-doc-p-body">{snippet || 'Empty page'}</span>
-                      </span>
-                    </a>
-                    <div className="m-doc-foot">
-                      <a className="m-doc-link" href={`#/page/${n.id}`}>
-                        <span className="m-doc-ico" style={{ color: nb?.color }} aria-hidden>
+          <>
+            <div className="h2-row">
+              <div className="h2-left">
+                <h2>{activeFolder ? 'Pages' : order ? 'Pages' : 'Recent pages'}</h2>
+                <button
+                  className="tb h2-ctl"
+                  aria-haspopup="menu"
+                  aria-expanded={!!sortMenu}
+                  onClick={(e) => setSortMenu(sortMenu ? null : e.currentTarget)}
+                >
+                  <span>{order ? 'Custom' : SORT_LABELS[sort]}</span>
+                  <ArrowDown size={13} aria-hidden />
+                </button>
+                {sortMenu && (
+                  <Menu
+                    anchor={sortMenu}
+                    onClose={() => setSortMenu(null)}
+                    items={(['updated', 'title', 'created'] as HomeSort[]).map((k) => ({
+                      label: SORT_LABELS[k],
+                      checked: !order && sort === k,
+                      run: () => pickSort(k),
+                    }))}
+                  />
+                )}
+                <button
+                  className="tb h2-ctl"
+                  aria-label={layout === 'grid' ? 'Switch to list view' : 'Switch to grid view'}
+                  title={layout === 'grid' ? 'List view' : 'Grid view'}
+                  onClick={toggleLayout}
+                >
+                  {layout === 'grid' ? <List size={15} aria-hidden /> : <LayoutGrid size={15} aria-hidden />}
+                </button>
+              </div>
+              {!mobile && activeFolder === null && (
+                <button className="ghost" onClick={() => void newPage()}>
+                  <Plus size={15} aria-hidden />
+                  New page
+                </button>
+              )}
+            </div>
+
+            {visiblePages.length === 0 ? (
+              <p className="empty">No pages yet. {mobile ? 'Tap + to start writing.' : 'Make one with New page.'}</p>
+            ) : layout === 'grid' ? (
+              <div className="cards doc-cards">
+                {visiblePages.map((n) => {
+                  const path = pathOf(n, tree.byId)
+                  const nb = path[0]
+                  const snippet = texts?.get(n.id) ?? ''
+                  return (
+                    <div
+                      key={n.id}
+                      className={`card doc-card${drag === n.id ? ' dragging' : ''}${dropAt?.id === n.id ? ` drop-${dropAt.side}` : ''}`}
+                      draggable={!mobile}
+                      onDragStart={(e) => {
+                        if (mobile) return
+                        setDrag(n.id)
+                        e.dataTransfer.effectAllowed = 'move'
+                      }}
+                      onDragEnd={() => {
+                        setDrag(null)
+                        setDropAt(null)
+                      }}
+                      onDragOver={(e) => {
+                        if (mobile || !drag || drag === n.id) return
+                        e.preventDefault()
+                        const r = e.currentTarget.getBoundingClientRect()
+                        const side = e.clientX < r.left + r.width / 2 ? 'before' : 'after'
+                        if (dropAt?.id !== n.id || dropAt.side !== side) setDropAt({ id: n.id, side })
+                      }}
+                      onDragLeave={() => setDropAt(null)}
+                      onDrop={(e) => {
+                        if (mobile) return
+                        e.preventDefault()
+                        if (drag && dropAt) arrange(drag, dropAt.id, dropAt.side)
+                        setDrag(null)
+                        setDropAt(null)
+                      }}
+                      onKeyDown={(e) => {
+                        if (mobile || !e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
+                        e.preventDefault()
+                        const i = visiblePages.indexOf(n)
+                        const j = e.key === 'ArrowLeft' ? i - 1 : i + 1
+                        if (j < 0 || j >= visiblePages.length) return
+                        arrange(n.id, visiblePages[j].id, e.key === 'ArrowLeft' ? 'before' : 'after')
+                      }}
+                    >
+                      <a className="card-hit" href={`#/page/${n.id}`} aria-label={`Open ${n.title || 'Untitled'}`} />
+                      <div className="doc-thumb" aria-hidden>
+                        <div className="doc-paper">
+                          <span className="doc-p-title">{n.title || 'Untitled'}</span>
+                          <span className="doc-p-body">{snippet || 'Empty page'}</span>
+                        </div>
+                      </div>
+                      <div className="doc-card-foot">
+                        <span className="doc-ico" style={{ color: nb?.color }} aria-hidden>
                           <FileText size={16} />
                         </span>
-                        <span className="m-doc-title">{n.title || 'Untitled'}</span>
+                        <span className="doc-card-meta">
+                          <span className="card-title">{n.title || 'Untitled'}</span>
+                          <span className="card-meta">{edited(n.updatedAt)}</span>
+                        </span>
+                        <button
+                          className="card-more"
+                          aria-label={`More options for ${n.title || 'Untitled'}`}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setCardMenu({ anchor: e.currentTarget, node: n })
+                          }}
+                        >
+                          <MoreVertical size={15} aria-hidden />
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="page-list">
+                {visiblePages.map((n) => {
+                  const path = pathOf(n, tree.byId)
+                  return (
+                    <div key={n.id} className="page-list-row">
+                      <a className="page-list-main" href={`#/page/${n.id}`}>
+                        <FileText size={16} className="muted" aria-hidden />
+                        <span className="page-list-text">
+                          <span className="page-list-title">{n.title || 'Untitled'}</span>
+                          <span className="page-list-sub">
+                            {path.map((p) => p.title || 'Untitled').join(' / ')} · {edited(n.updatedAt)}
+                          </span>
+                        </span>
                       </a>
                       <button
-                        className="m-doc-more"
+                        className="tb"
                         aria-label={`More options for ${n.title || 'Untitled'}`}
                         onClick={(e) => setCardMenu({ anchor: e.currentTarget, node: n })}
                       >
-                        <MoreVertical size={18} aria-hidden />
+                        <MoreVertical size={16} aria-hidden />
                       </button>
                     </div>
-                  </div>
-                )
-              })}
-            </div>
-          ) : (
-            <div className="m-doc-list">
-              {visiblePages.map((n) => {
-                const path = pathOf(n, tree.byId)
-                const nb = path[0]
-                return (
-                  <div key={n.id} className="m-doc-row">
-                    <a className="m-doc-row-main" href={`#/page/${n.id}`}>
-                      <span className="m-doc-ico" style={{ color: nb?.color }} aria-hidden>
-                        <FileText size={18} />
-                      </span>
-                      <span className="m-doc-row-text">
-                        <span className="m-doc-row-title">{n.title || 'Untitled'}</span>
-                        <span className="m-doc-row-sub">
-                          {path.map((p) => p.title || 'Untitled').join(' / ')} · {edited(n.updatedAt)}
+                  )
+                })}
+              </div>
+            )}
+
+            {activeFolder === null && notebooks.length > 0 && (
+              <>
+                <h2>Notebooks</h2>
+                <div className="cards cards-nb">
+                  {notebooks.map((nb) => {
+                    const cloth = toBookCloth(nb.color)
+                    return (
+                      <div
+                        key={nb.id}
+                        className="card card-nb"
+                        style={{ '--nb-bg': cloth } as React.CSSProperties}
+                      >
+                        <button
+                          className="card-hit"
+                          aria-label={`Open notebook ${nb.title || 'Untitled'}`}
+                          onClick={() => {
+                            useUI.getState().toggle(nb.id, true)
+                            setHomeFolder(nb.id)
+                          }}
+                        />
+                        <span className="nb-spine" aria-hidden />
+                        <span className="nb-cover-body">
+                          <span className="nb-cover-top">
+                            <button
+                              className="card-more"
+                              aria-label={`More options for ${nb.title || 'Untitled'}`}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setCardMenu({ anchor: e.currentTarget, node: nb })
+                              }}
+                            >
+                              <MoreVertical size={15} aria-hidden />
+                            </button>
+                          </span>
+                          <span className="nb-title">{nb.title || 'Untitled'}</span>
+                          <span className="nb-counts">{counts(nb)}</span>
                         </span>
-                      </span>
-                    </a>
-                    <button
-                      className="tb"
-                      aria-label={`More options for ${n.title || 'Untitled'}`}
-                      onClick={(e) => setCardMenu({ anchor: e.currentTarget, node: n })}
-                    >
-                      <MoreVertical size={18} aria-hidden />
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-          )
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
+            )}
+          </>
         )}
       </div>
 
@@ -309,13 +525,26 @@ function MobileHomeView({ tree }: { tree: Tree }) {
             ...(cardMenu.node.kind === 'page'
               ? [{ label: 'Open', icon: <FileText size={15} aria-hidden />, run: () => go(`/page/${cardMenu.node.id}`) }]
               : []),
+            ...(cardMenu.node.kind === 'notebook'
+              ? [{ label: 'Change colour', icon: <Palette size={15} aria-hidden />, run: () => setColorNode(cardMenu.node) }]
+              : []),
             { label: 'Rename', icon: <Pencil size={15} aria-hidden />, run: () => setRenamingNode(cardMenu.node) },
+            ...(cardMenu.node.kind === 'page'
+              ? [
+                  'sep' as const,
+                  { heading: 'Download' },
+                  { label: 'Download as PDF', icon: <Download size={15} aria-hidden />, run: () => void exportPage(cardMenu.node, 'pdf', undefined, tree.byId) },
+                  { label: 'Download as Markdown', icon: <FileText size={15} aria-hidden />, run: () => void exportPage(cardMenu.node, 'markdown', undefined, tree.byId) },
+                  { label: 'Download as HTML', icon: <FileCode2 size={15} aria-hidden />, run: () => void exportPage(cardMenu.node, 'html', undefined, tree.byId) },
+                ]
+              : []),
             'sep',
             { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(cardMenu.node) },
           ]}
         />
       )}
       {renamingNode && <RenameDialog node={renamingNode} onClose={() => setRenamingNode(null)} />}
+      {colorNode && <NotebookColorDialog node={colorNode} onClose={() => setColorNode(null)} />}
     </div>
   )
 }
@@ -361,154 +590,6 @@ function RenameDialog({ node, onClose }: { node: TreeNode; onClose: () => void }
     </div>,
     document.body,
   )
-}
-
-function DesktopHomeView({ tree }: { tree: Tree }) {
-  // Pages show newest first, unless you have arranged them: then yours come first, in your order.
-  const order = useLiveQuery(() => db.settings.get('homeOrder').then((r) => (r?.value as string[] | undefined) ?? null), [])
-  const pages = tree.all.filter((n) => n.kind === 'page' && tree.visible(n)).sort((a, b) => b.updatedAt - a.updatedAt)
-  const placed = (order ?? []).map((id) => pages.find((p) => p.id === id)).filter((p): p is TreeNode => !!p)
-  const recent = [...placed, ...pages.filter((p) => !placed.includes(p))].slice(0, 9)
-  const [drag, setDrag] = useState<string | null>(null)
-  const [dropAt, setDropAt] = useState<{ id: string; side: 'before' | 'after' } | null>(null)
-  const arrange = (id: string, target: string, side: 'before' | 'after') => {
-    if (id === target) return
-    const ids = recent.map((n) => n.id).filter((x) => x !== id)
-    const i = ids.indexOf(target)
-    ids.splice(side === 'before' ? i : i + 1, 0, id)
-    void setSetting('homeOrder', ids)
-  }
-  const ids = recent.map((n) => n.id).join(',')
-  const texts = useLiveQuery(
-    async () => {
-      const docs = await db.docs.bulkGet(ids ? ids.split(',') : [])
-      return new Map(docs.filter((d) => !!d).map((d) => [d!.id, d!.text.slice(0, 220)]))
-    },
-    [ids],
-  )
-  const notebooks = tree.kids(null)
-  const counts = (nb: TreeNode) => {
-    let sections = 0
-    let pages = 0
-    const walk = (id: string) =>
-      tree.kids(id).forEach((k) => {
-        if (k.kind === 'section') sections++
-        else pages++
-        walk(k.id)
-      })
-    walk(nb.id)
-    return `${plural(sections, 'section')}, ${plural(pages, 'page')}`
-  }
-
-  return (
-    <div className="sheet home">
-      <div className="view">
-        <div className="view-head">
-          <h1>Home</h1>
-          <button className="ghost" onClick={() => void newPage()}>
-            <Plus size={16} aria-hidden />
-            New page
-          </button>
-        </div>
-        <div className="h2-row">
-          <h2>{order ? 'Pages' : 'Recent pages'}</h2>
-          {order && (
-            <button className="text-btn" onClick={() => void db.settings.delete('homeOrder')}>
-              Sort by recent
-            </button>
-          )}
-        </div>
-        {recent.length === 0 ? (
-          <p className="empty">No pages yet. Make one with New page.</p>
-        ) : (
-          <div className="cards">
-            {recent.map((n) => {
-              const path = pathOf(n, tree.byId)
-              const nb = path[0]
-              return (
-                <a
-                  key={n.id}
-                  className={`card${drag === n.id ? ' dragging' : ''}${dropAt?.id === n.id ? ` drop-${dropAt.side}` : ''}`}
-                  href={`#/page/${n.id}`}
-                  title="Drag to rearrange; ⌥← ⌥→ with the keyboard"
-                  onDragStart={(e) => {
-                    setDrag(n.id)
-                    e.dataTransfer.effectAllowed = 'move'
-                  }}
-                  onDragEnd={() => {
-                    setDrag(null)
-                    setDropAt(null)
-                  }}
-                  onDragOver={(e) => {
-                    if (!drag || drag === n.id) return
-                    e.preventDefault()
-                    const r = e.currentTarget.getBoundingClientRect()
-                    const side = e.clientX < r.left + r.width / 2 ? 'before' : 'after'
-                    if (dropAt?.id !== n.id || dropAt.side !== side) setDropAt({ id: n.id, side })
-                  }}
-                  onDragLeave={() => setDropAt(null)}
-                  onDrop={(e) => {
-                    e.preventDefault()
-                    if (drag && dropAt) arrange(drag, dropAt.id, dropAt.side)
-                    setDrag(null)
-                    setDropAt(null)
-                  }}
-                  onKeyDown={(e) => {
-                    if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
-                    e.preventDefault()
-                    const i = recent.indexOf(n)
-                    const j = e.key === 'ArrowLeft' ? i - 1 : i + 1
-                    if (j < 0 || j >= recent.length) return
-                    arrange(n.id, recent[j].id, e.key === 'ArrowLeft' ? 'before' : 'after')
-                    const el = e.currentTarget
-                    requestAnimationFrame(() => el.focus())
-                  }}
-                >
-                  <span className="card-meta">
-                    {nb && <span className="swatch-nb" style={{ background: nb.color }} />}
-                    <span className="card-path">{path.map((p) => p.title || 'Untitled').join(' / ')}</span>
-                  </span>
-                  <span className="card-title">{n.title || 'Untitled'}</span>
-                  <span className="card-snip">{texts?.get(n.id) || 'Empty page'}</span>
-                  <span className="card-meta card-foot">{edited(n.updatedAt)}</span>
-                </a>
-              )
-            })}
-          </div>
-        )}
-        {notebooks.length > 0 && (
-          <>
-            <h2>Notebooks</h2>
-            <div className="cards">
-              {notebooks.map((nb) => (
-                <button key={nb.id} className="card card-nb" onClick={() => openNotebook(nb, tree)}>
-                  <span className="nb-bar" style={{ background: nb.color }} />
-                  <span className="card-text">
-                    <span className="card-title">{nb.title || 'Untitled'}</span>
-                    <span className="card-meta">{counts(nb)}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/** Open a notebook from Home: its newest page if it has one, else expand it in the sidebar. */
-function openNotebook(nb: TreeNode, tree: Tree) {
-  const pages: TreeNode[] = []
-  const walk = (id: string) =>
-    tree.kids(id).forEach((k) => {
-      if (k.kind === 'page') pages.push(k)
-      walk(k.id)
-    })
-  walk(nb.id)
-  const newest = pages.sort((a, b) => b.updatedAt - a.updatedAt)[0]
-  if (newest) location.hash = `#/page/${newest.id}`
-  else useUI.getState().toggle(nb.id, true)
 }
 
 const kindIcon = (n: TreeNode) =>
@@ -597,42 +678,33 @@ export function TrashView({ tree }: { tree: Tree }) {
 }
 
 function ThemeThumb({ theme }: { theme: Theme }) {
-  if (theme.id === 'white' || theme.id === 'dark') {
-    const isDark = theme.id === 'dark'
-    return (
-      <span className="thumb" style={{ background: isDark ? '#191919' : '#ffffff', boxShadow: `inset 0 0 0 1px ${isDark ? '#2f2f2f' : '#ebebea'}` }}>
-        <span
-          className="mini side-m"
-          style={{
-            top: 0,
-            bottom: 0,
-            left: 0,
-            width: '24%',
-            background: isDark ? '#202020' : '#f8f8f7',
-            borderRight: `1px solid ${isDark ? '#2f2f2f' : '#ebebea'}`,
-            borderRadius: 0,
-          }}
-        />
-        <span className="mini sheet-m" style={{ background: isDark ? '#191919' : '#ffffff' }}>
-          <i style={{ width: '58%', height: '7%', background: isDark ? '#ebebeb' : '#37352f' }} />
-          <i style={{ width: '90%', background: isDark ? '#4a4a4a' : '#dcdcd9' }} />
-          <i style={{ width: '78%', background: isDark ? '#4a4a4a' : '#dcdcd9' }} />
-          <i style={{ width: '86%', background: isDark ? '#4a4a4a' : '#dcdcd9' }} />
-        </span>
-      </span>
-    )
-  }
+  const dark = theme.id === 'dark' || theme.id === 'space' || theme.id === 'ocean'
   const b = theme.backdrops[0]
-  const dark = theme.id === 'space' || theme.id === 'ocean'
+  const bg = dark ? '#151618' : theme.id === 'forest' ? '#f3f5f2' : theme.id === 'mountain' ? '#f3f5f8' : '#ffffff'
+  const sideBg = dark ? '#181a1d' : theme.id === 'forest' ? '#18231c' : theme.id === 'mountain' ? '#19222c' : '#f8f8f7'
+  const border = dark ? '#2a2c30' : '#ebebea'
   return (
-    <span className="thumb">
-      <img src={backdropThumb(b.id)} alt="" style={{ objectPosition: b.position }} />
-      {!dark && <span className="mini side-m" style={{ background: 'rgb(248 250 250 / 0.82)' }} />}
-      <span className="mini sheet-m" style={{ background: dark ? 'rgb(8 9 12 / 0.78)' : 'rgb(251 252 252 / 0.9)', border: dark ? '1px solid rgb(255 255 255 / 0.16)' : 0 }}>
-        <i style={{ width: '58%', height: '7%', background: dark ? '#ffffff' : '#1c2836' }} />
-        <i style={{ width: '90%', background: dark ? '#8e8e8e' : '#a3adb6' }} />
-        <i style={{ width: '78%', background: dark ? '#8e8e8e' : '#a3adb6' }} />
-        <i style={{ width: '86%', background: dark ? '#8e8e8e' : '#a3adb6' }} />
+    <span className="thumb" style={{ background: bg, boxShadow: `inset 0 0 0 1px ${border}` }}>
+      <span
+        className="mini side-m"
+        style={{
+          top: 0,
+          bottom: 0,
+          left: 0,
+          width: '26%',
+          background: sideBg,
+          borderRight: `1px solid ${border}`,
+          borderRadius: 0,
+          overflow: 'hidden',
+        }}
+      >
+        {b && <img src={backdropThumb(b.id)} alt="" style={{ objectPosition: b.position, opacity: 0.35 }} />}
+      </span>
+      <span className="mini sheet-m" style={{ left: '26%', right: 0, top: 0, bottom: 0, background: bg, borderRadius: 0 }}>
+        <i style={{ width: '54%', height: '8%', background: dark ? '#e8e8ea' : '#1a1a1a' }} />
+        <i style={{ width: '88%', background: dark ? '#383b42' : '#dcdce0' }} />
+        <i style={{ width: '76%', background: dark ? '#383b42' : '#dcdce0' }} />
+        <i style={{ width: '82%', background: dark ? '#383b42' : '#dcdce0' }} />
       </span>
     </span>
   )
@@ -640,6 +712,8 @@ function ThemeThumb({ theme }: { theme: Theme }) {
 
 export function SettingsView() {
   const prefs = usePrefs()
+  const glass = useUI((s) => s.glass)
+  const frost = useUI((s) => s.frost)
   const theme = THEMES.find((t) => t.id === prefs.theme) ?? THEMES[0]
   const active = currentBackdrop(prefs)
   const customUrl = useCustomBackdropUrl()
@@ -759,6 +833,38 @@ export function SettingsView() {
                     </>
                   )}
                 </p>
+
+                <div className="frost-ctl">
+                  <div className="frost-head">
+                    <div className="frost-copy">
+                      <span className="frost-title">Frosted glass</span>
+                      <span className="frost-sub">Let the backdrop softly show through the workspace</span>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={glass}
+                      aria-label="Frosted glass"
+                      className={`frost-switch${glass ? ' on' : ''}`}
+                      onClick={() => useUI.getState().setGlass(!glass)}
+                    >
+                      <span className="frost-knob" aria-hidden />
+                    </button>
+                  </div>
+                  <label className={`frost-slider-row${glass ? '' : ' off'}`}>
+                    <span className="frost-label">Frostiness</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={frost}
+                      aria-label="Frostiness"
+                      onChange={(e) => useUI.getState().setFrost(Number(e.target.value))}
+                    />
+                    <span className="frost-val num">{frost}%</span>
+                  </label>
+                </div>
               </>
             )}
 

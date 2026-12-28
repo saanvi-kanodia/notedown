@@ -1,4 +1,4 @@
-import { Columns2, FileText, Folder, FolderPlus, Maximize2, Menu as MenuIcon, Minimize2, PanelBottomClose, PanelBottomOpen, Palette as PaletteIcon, Plus, Search, Settings, SquareCheck, StickyNote, ZoomIn, ZoomOut } from 'lucide-react'
+import { Columns2, FileText, Folder, FolderPlus, Maximize2, Menu as MenuIcon, Minimize2, PanelBottomClose, PanelBottomOpen, Palette as PaletteIcon, Plus, Settings, SquareCheck, StickyNote, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { newNotebook, newPage } from './actions'
 import { BoardView, composeNote, NoteDialogHost } from './components/Board'
@@ -7,9 +7,9 @@ import { Palette } from './components/Palette'
 import { PageView } from './components/PageView'
 import { MobileDrawer, Rail, Sidebar } from './components/Sidebar'
 import { HomeView, SettingsView, TrashView } from './components/Views'
-import { currentBackdrop, setTheme, useApplyPrefs, useCustomBackdropUrl, usePrefs, useTree } from './data'
-import { go, goExact, useIsMobile, usePageZoom, useRoute, useUI } from './store'
-import { backdropThumb, backdropUrl, THEMES } from './themes'
+import { setTheme, useActiveBackdrop, useApplyPrefs, useBackdropTint, usePrefs, useTree } from './data'
+import { go, goExact, useIsMobile, usePageZoom, useRoute, useScrollHide, useUI } from './store'
+import { backdropThumb, THEMES } from './themes'
 
 export default function App() {
   const tree = useTree()
@@ -37,8 +37,10 @@ export default function App() {
     useUI.getState().setDrawer(false)
   }, [where])
   const [themeMenu, setThemeMenu] = useState<HTMLElement | null>(null)
-  const [newMenu, setNewMenu] = useState<HTMLElement | null>(null)
   const [fabMenu, setFabMenu] = useState<HTMLElement | null>(null)
+  const fabHidden = useScrollHide(mobile && route.name === 'home' && !fabMenu)
+  const backdrop = useActiveBackdrop(prefs)
+  useBackdropTint(backdrop?.src ?? null)
   useApplyPrefs(prefs)
 
   useEffect(() => {
@@ -99,46 +101,15 @@ export default function App() {
   const isMobilePage = mobile && route.name === 'page'
 
   return (
-    <div className={`app${full ? ' full' : ''}${mini ? ' minimised' : ''}${isMobilePage ? ' m-page-mode' : ''}`}>
-      <Backdrop />
+    <div className={`app${full ? ' full' : ''}${mini ? ' minimised' : ''}${isMobilePage ? ' m-page-mode' : ''}${backdrop ? ' has-photo' : ''}`}>
+      {backdrop && !mobile && !full && (
+        <div className="os-backdrop" aria-hidden>
+          <img src={backdrop.src} alt="" style={{ objectPosition: backdrop.position }} />
+        </div>
+      )}
       {!full && !mobile && (sideOpen ? <Sidebar tree={tree} /> : <Rail tree={tree} />)}
       {mobile && <MobileDrawer tree={tree} />}
       <div className="col">
-      {!full && !mobile && <header className="bar">
-        <button className="search-field" onClick={() => setPalette(true)}>
-          <Search size={16} aria-hidden />
-          Search notes
-          <kbd>⌘K</kbd>
-        </button>
-        <div className="bar-actions">
-          <button
-            className="tb"
-            aria-label="Theme"
-            title="Theme"
-            aria-haspopup="menu"
-            aria-expanded={!!themeMenu}
-            onClick={(e) => setThemeMenu(themeMenu ? null : e.currentTarget)}
-          >
-            <PaletteIcon size={17} aria-hidden />
-          </button>
-          {themeMenu && <Menu anchor={themeMenu} onClose={() => setThemeMenu(null)} items={themeMenuItems} />}
-          <button className="ink" aria-haspopup="menu" aria-expanded={!!newMenu} onClick={(e) => setNewMenu(newMenu ? null : e.currentTarget)}>
-            <Plus size={16} aria-hidden />
-            New
-          </button>
-          {newMenu && (
-            <Menu
-              anchor={newMenu}
-              onClose={() => setNewMenu(null)}
-              items={[
-                { label: 'Page', icon: <FileText size={15} aria-hidden />, run: () => void newPage(route.name === 'page' ? route.id : undefined) },
-                { label: 'Quick note', icon: <StickyNote size={15} aria-hidden />, run: () => composeNote('text') },
-                { label: 'Checklist', icon: <SquareCheck size={15} aria-hidden />, run: () => composeNote('checklist') },
-              ]}
-            />
-          )}
-        </div>
-      </header>}
       {mobile && !isMobilePage && (
         <header className="m-bar">
           <div className="m-pill">
@@ -187,9 +158,6 @@ export default function App() {
         </header>
       )}
         <main className={`main${route.name === 'page' && route.split && !mobile ? ' two-up' : ''}`}>
-          {!mobile && (
-            <ViewControls page={route.name === 'page'} split={route.name === 'page' ? route.split : undefined} id={route.name === 'page' ? route.id : undefined} />
-          )}
           {!tree ? null : route.name === 'page' && route.split && !mobile ? (
             <>
               <PageView key="left" id={route.id} tree={tree} other={route.split} />
@@ -206,13 +174,18 @@ export default function App() {
           ) : (
             <HomeView tree={tree} />
           )}
+          {!mobile && route.name !== 'home' && (
+            <ViewControls page={route.name === 'page'} split={route.name === 'page' ? route.split : undefined} id={route.name === 'page' ? route.id : undefined} />
+          )}
         </main>
       </div>
       {mobile && route.name === 'home' && (
         <>
           <button
-            className="m-fab"
+            className={`m-fab${fabHidden ? ' hidden' : ''}`}
             aria-label="Create new"
+            aria-hidden={fabHidden || undefined}
+            tabIndex={fabHidden ? -1 : undefined}
             aria-haspopup="menu"
             aria-expanded={!!fabMenu}
             onClick={(e) => setFabMenu(fabMenu ? null : e.currentTarget)}
@@ -310,37 +283,39 @@ function ViewControls({ page, split, id }: { page: boolean; split?: string; id?:
 
   return (
     <>
-      <div className="view-ctl" role="toolbar" aria-label="View">
-        {page && !mini && (
-          <>
-            <button className="tb" aria-label="Zoom out" title="Zoom out  ⌥⌘−" disabled={zoom <= 0.5} onClick={() => stepZoom(-1)}>
-              <ZoomOut size={15} aria-hidden />
+      <div className={`view-ctl-wrap${page ? ' on-page' : ''}`}>
+        <div className="view-ctl" role="toolbar" aria-label="View">
+          {page && !mini && (
+            <>
+              <button className="tb" aria-label="Zoom out" title="Zoom out  ⌥⌘−" disabled={zoom <= 0.5} onClick={() => stepZoom(-1)}>
+                <ZoomOut size={15} aria-hidden />
+              </button>
+              <button className="tb zoom-pct" aria-label={`Zoom ${Math.round(zoom * 100)} percent, reset to 100`} title="Back to 100%  ⌥⌘0" onClick={() => useUI.getState().setZoom(1)}>
+                {Math.round(zoom * 100)}%
+              </button>
+              <button className="tb" aria-label="Zoom in" title="Zoom in  ⌥⌘=" disabled={zoom >= 2} onClick={() => stepZoom(1)}>
+                <ZoomIn size={15} aria-hidden />
+              </button>
+            </>
+          )}
+          {page && !mini && (
+            <button
+              className="tb"
+              aria-label={split ? 'Close split view' : 'Split view'}
+              title={split ? 'Close split view, keeping the page you are in' : 'Open a page beside this one  ⌥⌘\\'}
+              aria-pressed={!!split}
+              onClick={() => closeOrSplit(id, split)}
+            >
+              <Columns2 size={15} aria-hidden />
             </button>
-            <button className="tb zoom-pct" aria-label={`Zoom ${Math.round(zoom * 100)} percent, reset to 100`} title="Back to 100%  ⌥⌘0" onClick={() => useUI.getState().setZoom(1)}>
-              {Math.round(zoom * 100)}%
-            </button>
-            <button className="tb" aria-label="Zoom in" title="Zoom in  ⌥⌘=" disabled={zoom >= 2} onClick={() => stepZoom(1)}>
-              <ZoomIn size={15} aria-hidden />
-            </button>
-          </>
-        )}
-        {page && !mini && (
-          <button
-            className="tb"
-            aria-label={split ? 'Close split view' : 'Split view'}
-            title={split ? 'Close split view, keeping the page you are in' : 'Open a page beside this one  ⌥⌘\\'}
-            aria-pressed={!!split}
-            onClick={() => closeOrSplit(id, split)}
-          >
-            <Columns2 size={15} aria-hidden />
+          )}
+          <button className="tb" aria-label={mini ? 'Show panel' : 'Minimise'} title={mini ? 'Show panel  Esc' : 'Minimise'} aria-pressed={mini} onClick={() => setMini(!mini)}>
+            {mini ? <PanelBottomOpen size={15} aria-hidden /> : <PanelBottomClose size={15} aria-hidden />}
           </button>
-        )}
-        <button className="tb" aria-label={mini ? 'Show panel' : 'Minimise'} title={mini ? 'Show panel  Esc' : 'Minimise'} aria-pressed={mini} onClick={() => setMini(!mini)}>
-          {mini ? <PanelBottomOpen size={15} aria-hidden /> : <PanelBottomClose size={15} aria-hidden />}
-        </button>
-        <button className="tb" aria-label={full ? 'Exit full screen' : 'Full screen'} title={full ? 'Exit full screen  Esc' : 'Full screen'} aria-pressed={full} onClick={() => toggleFull(!full)}>
-          {full ? <Minimize2 size={15} aria-hidden /> : <Maximize2 size={15} aria-hidden />}
-        </button>
+          <button className="tb" aria-label={full ? 'Exit full screen' : 'Full screen'} title={full ? 'Exit full screen  Esc' : 'Full screen'} aria-pressed={full} onClick={() => toggleFull(!full)}>
+            {full ? <Minimize2 size={15} aria-hidden /> : <Maximize2 size={15} aria-hidden />}
+          </button>
+        </div>
       </div>
       {mini && (
         <button className="mini-pill" onClick={() => setMini(false)}>
@@ -365,18 +340,4 @@ function toggleFull(on: boolean) {
   useUI.getState().setFull(on)
   if (on && !document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => {})
   if (!on && document.fullscreenElement) void document.exitFullscreen().catch(() => {})
-}
-
-function Backdrop() {
-  const prefs = usePrefs()
-  const b = currentBackdrop(prefs)
-  const custom = useCustomBackdropUrl()
-  if (!b) return null
-  const src = b.id === 'custom' ? custom : backdropUrl(b.id)
-  if (!src) return null
-  return (
-    <div className="backdrop" aria-hidden>
-      <img src={src} alt="" style={{ objectPosition: 'position' in b ? b.position : undefined }} />
-    </div>
-  )
 }
