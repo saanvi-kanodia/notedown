@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import type { JSONContent } from '@tiptap/react'
+import { trackChanges } from './sync/track'
 
 export type Kind = 'notebook' | 'section' | 'page'
 export type Paper = 'plain' | 'lined' | 'grid' | 'dotted'
@@ -110,6 +111,8 @@ class NoteDB extends Dexie {
     this.version(2).stores({ notes: 'id, createdAt' })
     this.version(3).stores({ inks: 'id' })
     this.version(4).stores({ stickies: 'id, pageId' })
+    // Sync, when someone signs in, needs to know which records changed.
+    this.use(trackChanges)
   }
 }
 

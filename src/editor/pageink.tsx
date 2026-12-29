@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { create } from 'zustand'
 import { db } from '../db'
 import { usePageZoom, useUI } from '../store'
+import { onRemoteChange } from '../sync/engine'
 import { DrawTools, hits, SIZES, StrokePath, usePen, type Stroke } from './drawing'
 
 /* Draw anywhere on a page: one ink layer over the whole page, saved apart from the text.
@@ -46,14 +47,25 @@ export function usePageInk(pageId: string): PageInkState {
         setStrokes(latest.current)
       }
     })
+    // Another device drew on this page: show its strokes, unless strokes drawn here are still waiting to be saved.
+    const off = onRemoteChange((table, ids) => {
+      if (table !== 'inks' || !ids.includes(pageId) || timer.current !== undefined) return
+      void db.inks.get(pageId).then((row) => {
+        if (!alive) return
+        latest.current = (row?.strokes as Stroke[] | undefined) ?? []
+        setStrokes(latest.current)
+      })
+    })
     return () => {
       alive = false
+      off()
     }
   }, [pageId])
 
   // Saves shortly after each stroke, and straight away when the page closes.
   const save = useCallback(() => {
     window.clearTimeout(timer.current)
+    timer.current = undefined
     void db.inks.put({ id: pageId, strokes: latest.current, updatedAt: Date.now() })
   }, [pageId])
   useEffect(() => () => {

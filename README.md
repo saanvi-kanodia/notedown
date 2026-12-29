@@ -19,9 +19,15 @@ Live: https://notedown-alpha.vercel.app
 
 ## Your notes stay on your device
 
-There is no account and no server. Everything you write is kept in your browser (IndexedDB). Each browser and each web address has its own notes; to move them, use **Settings → Backup → Export** and **Import** on the other one.
+Everything you write is kept in your browser (IndexedDB), and NoteDown works with no account. Each browser and each web address has its own notes; to move them, use **Settings → Backup → Export** and **Import** on the other one.
 
 Speech to text is the one exception: it uses the browser's own speech recognition, and Chrome and Edge send the audio to their speech service while the microphone is on. Nothing is sent unless you press the microphone button.
+
+## Sync between devices (optional)
+
+A copy of NoteDown can be connected to a [Supabase](https://supabase.com) project. People can then sign in with their email in **Settings → Sync**, and their notes are kept in that project and brought to every device they sign in on. Signed out, nothing leaves the browser. Each person can read and write only their own notes, and the latest edit of a page wins when two devices change it.
+
+Without a Supabase project the Sync section is not shown and the app is local only. To set one up, see [docs/sync-setup.md](docs/sync-setup.md).
 
 ## Run it locally
 

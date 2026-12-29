@@ -13,6 +13,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useUI } from '../store'
+import { db } from '../db'
+import { onRemoteChange, stable } from '../sync/engine'
 import { Menu, type MenuHeading, type MenuItem } from '../components/Popups'
 import { BUILTIN_FONTS, ensureFont, ensureFontsIn, FONT_GROUPS, fontByStack, fontStack, GOOGLE_FONTS, loadPreviews, sameStack } from '../fonts'
 import { Drawing, usePen } from './drawing'
@@ -187,6 +189,30 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
   useEffect(() => {
     editorRef.current = editor
   }, [editor, editorRef])
+
+  // Another device changed this page: show its version, unless there is typing here still waiting to be saved.
+  useEffect(
+    () =>
+      onRemoteChange((table, ids) => {
+        if (table !== 'docs' || !ids.includes(pageId) || !editor || editor.isDestroyed || pending.current) return
+        void db.docs.get(pageId).then((row) => {
+          if (!row || editor.isDestroyed || pending.current) return
+          const next = row.content ? upgradeColors(row.content) : ''
+          if (next && stable(next) === stable(editor.getJSON())) return
+          const { from, to } = editor.state.selection
+          editor.commands.setContent(next, { emitUpdate: false })
+          const max = editor.state.doc.content.size
+          try {
+            editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) })
+          } catch {
+            // The old cursor position no longer exists in the new text.
+          }
+          ensureFontsIn(editor.state.doc)
+          onState({ status: 'saved', at: row.updatedAt, words: countWords(editor.getText()) })
+        })
+      }),
+    [editor, pageId, onState],
+  )
 
   // Sync read-only vs editable mode on mobile without recreating the editor.
   useEffect(() => {
