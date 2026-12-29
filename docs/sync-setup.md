@@ -17,6 +17,14 @@ NoteDown offers an email and password, with an emailed sign-in link as the alter
    - **On:** a new account must open a confirmation link first. This needs working email (next step).
 3. Supabase's built-in email sender is for testing: it sends only a few emails an hour, and its templates cannot be edited. For confirmation emails, sign-in links or codes that reach other people reliably, add your own sender under **Authentication → Emails → SMTP Settings** (Resend, Brevo and similar services have free plans). A sign-in link works once, for an hour, and only in the browser that asked for it.
 
+### Sign in with Google (optional)
+
+1. In the [Google Cloud console](https://console.cloud.google.com), create a project and fill in **Google Auth Platform** (app name, your email, audience **External**), then **Publish** it so anyone can sign in.
+2. Under **Clients**, create an OAuth client of type **Web application**. Add your site's address under **Authorized JavaScript origins**, and `https://YOUR-PROJECT.supabase.co/auth/v1/callback` under **Authorized redirect URIs**.
+3. In Supabase, open **Authentication → Sign In / Providers → Google**, switch it on, and paste in the client ID and client secret. The secret goes only there, never in NoteDown's code or settings.
+
+The **Continue with Google** button then appears in NoteDown by itself.
+
 ## 3. Give NoteDown the project's address and key
 
 Find them under **Project Settings → API**: the **Project URL** and the **anon public** key. The anon key is meant to be public; the table's rules are what protect the notes. Never use the `service_role` key here.

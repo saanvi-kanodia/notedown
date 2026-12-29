@@ -41,7 +41,7 @@ interface SyncState {
   lastSync: number | null
   /** Changes on this device not yet sent. */
   waiting: number
-  /** Why an emailed sign-in link did not work, when one was just opened. */
+  /** Why an emailed link or a trip to Google did not sign the person in, when they have just come back. */
   linkProblem: string | null
 }
 
@@ -290,15 +290,15 @@ async function onSession(sb: SupabaseClient, user: SyncUser | null) {
 /** Called once when the app starts. Does nothing in a copy of NoteDown without a sync server. */
 export async function initSync() {
   if (!SYNC_CONFIGURED) return
-  // An emailed link that could not sign in comes back with the reason in the address.
+  // An emailed link or a trip to Google that could not sign in comes back with the reason in the address.
   const back = new URLSearchParams(location.search)
   const hashBack = new URLSearchParams(location.hash.startsWith('#error') ? location.hash.slice(1) : '')
   if (back.get('error') || back.get('error_code') || hashBack.get('error')) {
-    const expired = /expired|invalid/i.test(`${back.get('error_code')} ${back.get('error_description')} ${hashBack.get('error_code')} ${hashBack.get('error_description')}`)
+    const expired = /otp_|email link/i.test(`${back.get('error_code')} ${back.get('error_description')} ${hashBack.get('error_code')} ${hashBack.get('error_description')}`)
     useSync.setState({
       linkProblem: expired
         ? 'That sign-in link has expired or was already used. Send a new one and open the newest email.'
-        : 'That sign-in link did not work. Send a new one.',
+        : 'Sign-in did not finish. Please try again.',
     })
     history.replaceState(null, '', location.pathname + '#/settings')
   }
@@ -329,6 +329,30 @@ export async function sendSignInCode(email: string): Promise<string | null> {
 export async function verifySignInCode(email: string, code: string): Promise<string | null> {
   const sb = await client()
   const { error } = await sb.auth.verifyOtp({ email, token: code.trim(), type: 'email' })
+  return error ? error.message : null
+}
+
+let googleAsked: Promise<boolean> | null = null
+/** Whether this project has Google sign-in switched on; the button is offered only then. */
+export function googleOffered(): Promise<boolean> {
+  if (!SYNC_CONFIGURED) return Promise.resolve(false)
+  googleAsked ??= fetch(`${SB_URL}/auth/v1/settings`, { headers: { apikey: SB_KEY! } })
+    .then(async (r) => {
+      if (!r.ok) throw new Error(String(r.status))
+      return ((await r.json()) as { external?: { google?: boolean } }).external?.google === true
+    })
+    .catch(() => {
+      // Offline, say: ask again the next time the form opens.
+      googleAsked = null
+      return false
+    })
+  return googleAsked
+}
+
+/** Leaves for Google's sign-in page, which comes back here signed in. */
+export async function signInWithGoogle(): Promise<string | null> {
+  const sb = await client()
+  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } })
   return error ? error.message : null
 }
 

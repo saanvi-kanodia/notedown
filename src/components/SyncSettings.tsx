@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { create } from 'zustand'
 import { go, useUI } from '../store'
 import { Menu } from './Popups'
-import { createAccount, hadAccount, sendSignInCode, setAccountPassword, signInWithPassword, signOut, SYNC_CONFIGURED, syncNow, useSync, verifySignInCode } from '../sync/engine'
+import { createAccount, googleOffered, hadAccount, sendSignInCode, setAccountPassword, signInWithGoogle, signInWithPassword, signOut, SYNC_CONFIGURED, syncNow, useSync, verifySignInCode } from '../sync/engine'
 
 const clock = (t: number) => new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 
@@ -241,6 +241,7 @@ export function SignInForm({ focus = false }: { focus?: boolean }) {
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
+  const [google, setGoogle] = useState(false)
   const [useCode, setUseCode] = useState(false)
   const [password, setPassword] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
@@ -270,6 +271,23 @@ export function SignInForm({ focus = false }: { focus?: boolean }) {
     if (!failed) setSentTo(null)
   }
 
+  useEffect(() => {
+    let alive = true
+    void googleOffered().then((on) => alive && setGoogle(on))
+    return () => {
+      alive = false
+    }
+  }, [])
+  const withGoogle = async () => {
+    setBusy(true)
+    setNotice(null)
+    const failed = await signInWithGoogle()
+    // When it works the browser is already on its way to Google.
+    if (failed) {
+      setBusy(false)
+      setProblem(plain(failed))
+    }
+  }
   const withPassword = async (create: boolean) => {
     const to = email.trim()
     if (!to || !password) return
@@ -339,6 +357,15 @@ export function SignInForm({ focus = false }: { focus?: boolean }) {
         </>
       ) : (
         <>
+          {google && (
+            <div className="google-row">
+              <button className="ghost google-btn" type="button" disabled={busy} onClick={() => void withGoogle()}>
+                <img src="/google.svg" alt="" width={18} height={18} />
+                Continue with Google
+              </button>
+              <p className="muted">or use your email</p>
+            </div>
+          )}
           <form
             className="sync-form"
             onSubmit={(e) => {
