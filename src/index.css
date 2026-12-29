@@ -65,6 +65,8 @@
   --link: #37352f;
   --danger: #eb5757;
   --dictate-on-ink: #ffffff;
+  --profile-bg: #9d86f5;
+  --profile-ink: #101010;
   --danger-soft: #fdebec;
   --important: #cb912f;
   --check: #2383e2;
@@ -501,6 +503,14 @@ svg.lucide { flex: none; }
 .bar-actions { display: flex; align-items: center; gap: 2px; height: 36px; box-sizing: border-box; padding: 0 2px; }
 .bar :is(.search-field, .bar-actions) { border: 1px solid var(--chip-line); border-radius: 10px; background: var(--chip-bg); backdrop-filter: var(--chip-blur); box-shadow: var(--chip-shadow); }
 .bar-actions .ink { height: 30px; }
+.profile-btn {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-left: 4px; padding: 0;
+  border: 0; border-radius: 50%; background: var(--profile-bg); color: var(--profile-ink); font: 600 13px var(--font-ui); cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.profile-btn:hover { opacity: 0.85; }
+.profile-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .profile-btn { transition: none; } }
 :root:is([data-theme='white'], [data-theme='dark']) .bar-actions, :root:not([data-theme]) .bar-actions { padding: 0; }
 .search-field {
   flex: 0 1 320px; min-width: 0; box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px;

@@ -1,9 +1,55 @@
-import { RefreshCw } from 'lucide-react'
+import { LogOut, RefreshCw, Settings } from 'lucide-react'
 import { useState } from 'react'
-import { useUI } from '../store'
+import { go, useUI } from '../store'
+import { Menu } from './Popups'
 import { sendSignInCode, signOut, SYNC_CONFIGURED, syncNow, useSync, verifySignInCode } from '../sync/engine'
 
 const clock = (t: number) => new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+
+function askSignOut() {
+  useUI.getState().ask({
+    title: 'Sign out of sync?',
+    body: 'Your notes stay in this browser, and stop syncing with your other devices until you sign in again.',
+    confirm: 'Sign out',
+    onConfirm: () => void signOut(),
+  })
+}
+
+/** The signed-in person's circle at the top right: who is signed in, how sync stands, and the way out. */
+export function ProfileButton({ className = '' }: { className?: string }) {
+  const { user, status, lastSync } = useSync()
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  if (!SYNC_CONFIGURED || !user) return null
+  const state = status === 'syncing' ? 'Syncing now' : status === 'offline' ? 'Offline' : status === 'error' ? 'The last sync did not finish' : lastSync ? `Synced ${clock(lastSync)}` : 'Not synced yet'
+  return (
+    <>
+      <button
+        className={`profile-btn ${className}`}
+        aria-label={`Account: ${user.email}`}
+        title={user.email}
+        aria-haspopup="menu"
+        aria-expanded={!!anchor}
+        onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
+      >
+        {(user.email.trim()[0] ?? '?').toLocaleUpperCase()}
+      </button>
+      {anchor && (
+        <Menu
+          anchor={anchor}
+          onClose={() => setAnchor(null)}
+          items={[
+            { heading: user.email },
+            { heading: state },
+            { label: 'Sync now', icon: <RefreshCw size={15} aria-hidden />, run: () => void syncNow() },
+            { label: 'Sync settings', icon: <Settings size={15} aria-hidden />, run: () => go('/settings') },
+            'sep',
+            { label: 'Sign out', icon: <LogOut size={15} aria-hidden />, run: askSignOut },
+          ]}
+        />
+      )}
+    </>
+  )
+}
 
 /** Settings: sign in to keep notes on every device. Not shown in a copy of NoteDown without a sync server. */
 export function SyncSettings() {
@@ -66,14 +112,7 @@ export function SyncSettings() {
             </button>
             <button
               className="ghost"
-              onClick={() =>
-                useUI.getState().ask({
-                  title: 'Sign out of sync?',
-                  body: 'Your notes stay in this browser, and stop syncing with your other devices until you sign in again.',
-                  confirm: 'Sign out',
-                  onConfirm: () => void signOut(),
-                })
-              }
+              onClick={askSignOut}
             >
               Sign out
             </button>

@@ -4,6 +4,7 @@ import { newNotebook, newPage } from './actions'
 import { BoardView, composeNote, NoteDialogHost } from './components/Board'
 import { ConfirmHost, Menu, ToastHost } from './components/Popups'
 import { Palette } from './components/Palette'
+import { ProfileButton } from './components/SyncSettings'
 import { PageView } from './components/PageView'
 import { MobileDrawer, Rail, Sidebar } from './components/Sidebar'
 import { HomeView, SettingsView, TrashView } from './components/Views'
@@ -137,6 +138,7 @@ export default function App() {
               ]}
             />
           )}
+          <ProfileButton />
         </div>
       </header>}
       {mobile && !isMobilePage && (
@@ -183,6 +185,7 @@ export default function App() {
               )}
             </button>
             {themeMenu && <Menu anchor={themeMenu} onClose={() => setThemeMenu(null)} items={themeMenuItems} />}
+            <ProfileButton />
           </div>
         </header>
       )}
