@@ -93,10 +93,10 @@ function say(text: string) {
 const SPOKEN: [RegExp, string][] = [
   [/\s*\bnew paragraph\b[.,]?\s*/gi, '\n'],
   [/\s*\b(?:new line|next line)\b[.,]?\s*/gi, '\n'],
-  [/\s*\b(?:full stop|period)\b/gi, '.'],
-  [/\s*\bquestion mark\b/gi, '?'],
-  [/\s*\bexclamation (?:mark|point)\b/gi, '!'],
-  [/\s*\bsemi ?colon\b/gi, ';'],
+  [/\s*\b(?:full[ -]?stop|period)\b/gi, '.'],
+  [/\s*\bquestion[ -]?mark\b/gi, '?'],
+  [/\s*\bexclamation[ -]?(?:mark|point)\b/gi, '!'],
+  [/\s*\bsemi[ -]?colon\b/gi, ';'],
   [/\s*\bcolon\b/gi, ':'],
   [/\s*\bcomma\b/gi, ','],
 ]
@@ -140,6 +140,8 @@ function typeWords(editor: Editor, words: string) {
 
 let sentenceTimer: number | undefined
 let sentence: { editor: Editor; pos: number; phrase: string } | null = null
+/** Where the last pause put a closing mark. */
+let autoMark: { editor: Editor; pos: number } | null = null
 
 /** Ends the sentence just dictated, if the cursor is still at its end and it has no closing mark yet. */
 function closeSentence() {
@@ -155,10 +157,13 @@ function closeSentence() {
   const before = block.textBetween(0, $from.parentOffset, undefined, '\ufffc')
   if (!before.trim() || ENDS.test(before.trimEnd())) return
   s.editor.view.dispatch(s.editor.state.tr.insertText(closingMark(s.phrase)))
+  autoMark = { editor: s.editor, pos: s.pos }
 }
 
+/** Still talking: the pause is counted from the last word heard. */
 function holdSentence() {
   window.clearTimeout(sentenceTimer)
+  if (sentence) sentenceTimer = window.setTimeout(closeSentence, SENTENCE_PAUSE)
 }
 
 /** Types a finished phrase at the cursor: spoken punctuation becomes marks, and a pause ends the sentence. */
@@ -167,7 +172,16 @@ function typePhrase(editor: Editor, raw: string) {
   if (!text || editor.isDestroyed || !editor.isEditable) return
   window.clearTimeout(sentenceTimer)
   sentence = null
-  if (language().startsWith('en')) for (const [said, mark] of SPOKEN) text = text.replace(said, mark)
+  // The names are English; they are left alone in languages where they are ordinary words.
+  if (!/^(?:es|fr|de|pt)/.test(language())) for (const [said, mark] of SPOKEN) text = text.replace(said, mark)
+  // Some recognisers write the marks themselves, with a space in front.
+  text = text.replace(/ +([,.;:!?])/g, '$1').replace(/([,.;:!?])\1+/g, '$1')
+  // A mark said after the pause replaces the one the pause put in.
+  const { selection } = editor.state
+  if (autoMark && /^[,.;:!?]/.test(text) && autoMark.editor === editor && selection.empty && selection.from === autoMark.pos + 1) {
+    editor.view.dispatch(editor.state.tr.delete(autoMark.pos, autoMark.pos + 1))
+  }
+  autoMark = null
   const lines = text.split('\n')
   lines.forEach((line, i) => {
     if (i > 0) {
