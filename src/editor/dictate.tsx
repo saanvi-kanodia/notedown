@@ -89,10 +89,39 @@ function say(text: string) {
   useUI.getState().showToast({ text })
 }
 
-/** Types a finished phrase at the cursor, with the spacing and capital a typist would give it. */
-function typePhrase(editor: Editor, raw: string) {
-  let text = raw.replace(/\s+/g, ' ').trim()
-  if (!text || editor.isDestroyed || !editor.isEditable) return
+// Punctuation you can say out loud, in English. Longer names come first so "semicolon" is not read as "colon".
+const SPOKEN: [RegExp, string][] = [
+  [/\s*\bnew paragraph\b[.,]?\s*/gi, '\n'],
+  [/\s*\b(?:new line|next line)\b[.,]?\s*/gi, '\n'],
+  [/\s*\b(?:full stop|period)\b/gi, '.'],
+  [/\s*\bquestion mark\b/gi, '?'],
+  [/\s*\bexclamation (?:mark|point)\b/gi, '!'],
+  [/\s*\bsemi ?colon\b/gi, ';'],
+  [/\s*\bcolon\b/gi, ':'],
+  [/\s*\bcomma\b/gi, ','],
+]
+const QUESTION = /^(?:who|whom|whose|what|when|where|why|how|which|is|are|am|was|were|do|does|did|can|could|would|should|will|shall|may|have|has)\b/i
+const ENDS = /[.!?।。:;,…]["')\]]?$/
+/** How long a pause ends a sentence. */
+const SENTENCE_PAUSE = 2000
+
+function language(): string {
+  return (useDictate.getState().lang || navigator.language || 'en-US').toLowerCase()
+}
+
+/** The mark that ends a sentence in the language being heard. */
+function closingMark(phrase: string): string {
+  const lang = language()
+  if (lang.startsWith('en')) return QUESTION.test(phrase.trim()) ? '?' : '.'
+  if (lang.startsWith('hi') || lang.startsWith('bn')) return '।'
+  if (lang.startsWith('ja') || lang.startsWith('cmn') || lang.startsWith('zh')) return '。'
+  return '.'
+}
+
+/** Types one run of words at the cursor, with the spacing and capital a typist would give it. */
+function typeWords(editor: Editor, words: string) {
+  let text = words.trim()
+  if (!text) return
   const { state, view } = editor
   let tr = state.tr
   // With an image or another whole block selected, type after it instead of over it.
@@ -100,9 +129,58 @@ function typePhrase(editor: Editor, raw: string) {
   const $from = tr.selection.$from
   const before = $from.parent.isTextblock ? $from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc') : ''
   const inCode = $from.parent.type.spec.code
-  if (!inCode && (!before.trim() || /[.!?।]\s*$/.test(before))) text = text.charAt(0).toLocaleUpperCase() + text.slice(1)
-  if (before && !/\s$/.test(before) && !/^[,.;:!?।)\]]/.test(text)) text = ' ' + text
+  if (!inCode) {
+    if (!before.trim() || /[.!?।。]\s*$/.test(before)) text = text.charAt(0).toLocaleUpperCase() + text.slice(1)
+    // A capital after each sentence end inside the phrase too.
+    text = text.replace(/([.!?]\s+)(\p{Ll})/gu, (_m, gap: string, ch: string) => gap + ch.toLocaleUpperCase())
+  }
+  if (before && !/\s$/.test(before) && !/^[,.;:!?।。)\]]/.test(text)) text = ' ' + text
   view.dispatch(tr.insertText(text).scrollIntoView())
+}
+
+let sentenceTimer: number | undefined
+let sentence: { editor: Editor; pos: number; phrase: string } | null = null
+
+/** Ends the sentence just dictated, if the cursor is still at its end and it has no closing mark yet. */
+function closeSentence() {
+  window.clearTimeout(sentenceTimer)
+  const s = sentence
+  sentence = null
+  if (!s || s.editor.isDestroyed || !s.editor.isEditable) return
+  const { selection } = s.editor.state
+  if (!selection.empty || selection.from !== s.pos) return
+  const $from = selection.$from
+  const block = $from.parent
+  if (!block.isTextblock || block.type.spec.code || block.type.name === 'heading') return
+  const before = block.textBetween(0, $from.parentOffset, undefined, '\ufffc')
+  if (!before.trim() || ENDS.test(before.trimEnd())) return
+  s.editor.view.dispatch(s.editor.state.tr.insertText(closingMark(s.phrase)))
+}
+
+function holdSentence() {
+  window.clearTimeout(sentenceTimer)
+}
+
+/** Types a finished phrase at the cursor: spoken punctuation becomes marks, and a pause ends the sentence. */
+function typePhrase(editor: Editor, raw: string) {
+  let text = raw.replace(/\s+/g, ' ').trim()
+  if (!text || editor.isDestroyed || !editor.isEditable) return
+  window.clearTimeout(sentenceTimer)
+  sentence = null
+  if (language().startsWith('en')) for (const [said, mark] of SPOKEN) text = text.replace(said, mark)
+  const lines = text.split('\n')
+  lines.forEach((line, i) => {
+    if (i > 0) {
+      if (editor.state.selection.$from.parent.type.spec.code) editor.view.dispatch(editor.state.tr.insertText('\n'))
+      else editor.commands.splitBlock()
+    }
+    typeWords(editor, line)
+  })
+  const last = lines[lines.length - 1].trim()
+  if (!last) return
+  // The words after the last sentence end decide between a full stop and a question mark.
+  sentence = { editor, pos: editor.state.selection.from, phrase: last.split(/[.!?]\s+/).pop() ?? last }
+  sentenceTimer = window.setTimeout(closeSentence, SENTENCE_PAUSE)
 }
 
 function listen(editor: Editor, pageId: string) {
@@ -122,6 +200,8 @@ function listen(editor: Editor, pageId: string) {
       if (res.isFinal) typePhrase(editor, res[0].transcript)
       else interim += res[0].transcript
     }
+    // Still talking, so the sentence is not over yet.
+    if (interim.trim()) holdSentence()
     useDictate.setState({ interim: interim.trim() })
   }
   r.onerror = (e) => {
@@ -160,6 +240,7 @@ function begin(r: Recognition) {
 const onDestroy = () => stopDictation()
 
 export function stopDictation() {
+  closeSentence()
   const r = rec
   rec = null
   quickEnds = 0
