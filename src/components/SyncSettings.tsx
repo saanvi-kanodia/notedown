@@ -143,8 +143,12 @@ export function ProfileButton({ className = '', compact = false }: { className?:
 }
 
 /** Supabase's sign-in errors, in plain words. */
-function plain(message: string): string {
-  if (/rate limit|too many|security purposes/i.test(message)) return 'Too many sign-in emails were sent in the last hour. Try again later, or use a password instead.'
+function plain(message: string, creating = false): string {
+  if (/rate limit|too many|security purposes/i.test(message)) {
+    return creating
+      ? 'The account could not be created: new accounts are confirmed by email, and too many emails were sent in the last hour. Try again later.'
+      : 'Too many sign-in emails were sent in the last hour. Try again later, or use a password instead.'
+  }
   if (/invalid login credentials/i.test(message)) return 'That email and password do not match. If you are new here, press Create account.'
   if (/already registered|already been registered|user already exists/i.test(message)) return 'There is already an account for that email. Press Sign in instead.'
   if (/email not confirmed/i.test(message)) return 'This account is waiting for its confirmation email. Open the link in that email, then sign in.'
@@ -201,7 +205,7 @@ export function SignInForm({ focus = false }: { focus?: boolean }) {
     setBusy(true)
     const result = create ? await createAccount(to, password) : await signInWithPassword(to, password)
     setBusy(false)
-    setProblem(result.error ? plain(result.error) : null)
+    setProblem(result.error ? plain(result.error, create) : null)
     setNotice(result.error ? null : result.confirm ? `Account created. Open the confirmation link we emailed to ${to}, then sign in here.` : null)
     if (!result.error) setPassword('')
   }

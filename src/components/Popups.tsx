@@ -35,12 +35,13 @@ export function Menu({ anchor, items, onClose }: { anchor: HTMLElement; items: (
     el.querySelector('button')?.focus()
   }, [anchor])
 
+  // pointerdown, not mousedown: a tap on blank space sends no mouse events on iPad and iPhone.
   useEffect(() => {
-    const down = (e: MouseEvent) => {
+    const down = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node) && !anchor.contains(e.target as Node)) onClose()
     }
-    document.addEventListener('mousedown', down)
-    return () => document.removeEventListener('mousedown', down)
+    document.addEventListener('pointerdown', down)
+    return () => document.removeEventListener('pointerdown', down)
   }, [anchor, onClose])
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -183,12 +184,13 @@ export function Popover({
     el.querySelector<HTMLElement>('input, button')?.focus()
   }, [anchor])
 
+  // pointerdown, not mousedown: a tap on blank space sends no mouse events on iPad and iPhone.
   useEffect(() => {
-    const down = (e: MouseEvent) => {
+    const down = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node) && !anchor.contains(e.target as Node)) onClose()
     }
-    document.addEventListener('mousedown', down)
-    return () => document.removeEventListener('mousedown', down)
+    document.addEventListener('pointerdown', down)
+    return () => document.removeEventListener('pointerdown', down)
   }, [anchor, onClose])
 
   return createPortal(

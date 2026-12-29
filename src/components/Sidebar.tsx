@@ -1,4 +1,4 @@
-import { ChevronRight, Cloud, CloudOff, Columns2, FileText, GripHorizontal, House, MoreHorizontal, MoreVertical, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Settings, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight, Cloud, CloudOff, Columns2, FileText, GripHorizontal, House, MoreHorizontal, MoreVertical, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Settings, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { SYNC_CONFIGURED, useSync } from '../sync/engine'
@@ -186,6 +186,8 @@ function Branch({
     } else toggle(node.id)
   }
 
+  const sibs = tree.kids(node.parentId)
+  const at = sibs.findIndex((k) => k.id === node.id)
   const childLabel = node.kind === 'notebook' ? 'New section' : node.kind === 'section' ? 'New page' : 'New subpage'
 
   return (
@@ -311,6 +313,11 @@ function Branch({
             },
             { label: 'Rename', icon: <Pencil size={15} aria-hidden />, run: () => setRenaming(node.id) },
             ...(!mobile && besideable ? [{ label: 'Open in split view', icon: <Columns2 size={15} aria-hidden />, run: () => openBeside(node.id) }] : []),
+            // Dragging needs a mouse or a long press; these do the same from the menu.
+            ...(at > 0 ? [{ label: 'Move up', icon: <ArrowUp size={15} aria-hidden />, run: () => void placeBy(sibs[at - 1], tree, 'before', node.id) }] : []),
+            ...(at >= 0 && at < sibs.length - 1
+              ? [{ label: 'Move down', icon: <ArrowDown size={15} aria-hidden />, run: () => void placeBy(sibs[at + 1], tree, 'after', node.id) }]
+              : []),
             'sep',
             { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, currentId) },
           ]}

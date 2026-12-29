@@ -3,6 +3,7 @@ import {
   Archive,
   ArchiveRestore,
   ArrowLeft,
+  ArrowRight,
   Check,
   ChevronRight,
   Copy,
@@ -226,6 +227,7 @@ function NoteCard({ note, group }: { note: QuickNote; group: QuickNote[] }) {
   const [moreAt, setMoreAt] = useState<HTMLElement | null>(null)
   const name = shortName(note)
   const open = colorAt || labelAt || moreAt
+  const at = group.findIndex((n) => n.id === note.id)
 
   const items = note.items ?? []
   const todo = items.filter((i) => !i.done)
@@ -357,6 +359,11 @@ function NoteCard({ note, group }: { note: QuickNote; group: QuickNote[] }) {
               run: () => void saveNote(note.id, convert(note)),
             },
             { label: 'Make a copy', icon: <Copy size={15} aria-hidden />, run: () => void copyNote(note) },
+            // Dragging needs a mouse or a long press; these do the same from the menu.
+            ...(at > 0 ? [{ label: 'Move earlier', icon: <ArrowLeft size={15} aria-hidden />, run: () => void placeNote(note.id, group[at - 1], 'before', group) }] : []),
+            ...(at >= 0 && at < group.length - 1
+              ? [{ label: 'Move later', icon: <ArrowRight size={15} aria-hidden />, run: () => void placeNote(note.id, group[at + 1], 'after', group) }]
+              : []),
             'sep',
             { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => void trashNote(note) },
           ]}
@@ -614,7 +621,7 @@ function Composer({ defaultLabel }: { defaultLabel: string | null }) {
   // A click outside the composer adds the note. Clicks in its pickers and menus count as inside.
   useEffect(() => {
     if (!draft) return
-    const down = (e: MouseEvent) => {
+    const down = (e: PointerEvent) => {
       const t = e.target as HTMLElement
       if (ref.current?.contains(t) || t.closest?.('.popover, .menu, .toast, .overlay')) return
       void finish()
@@ -628,10 +635,10 @@ function Composer({ defaultLabel }: { defaultLabel: string | null }) {
       e.preventDefault()
       void finish()
     }
-    document.addEventListener('mousedown', down)
+    document.addEventListener('pointerdown', down)
     document.addEventListener('keydown', key)
     return () => {
-      document.removeEventListener('mousedown', down)
+      document.removeEventListener('pointerdown', down)
       document.removeEventListener('keydown', key)
     }
   }, [draft, finish])
