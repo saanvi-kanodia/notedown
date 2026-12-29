@@ -526,7 +526,9 @@ svg.lucide { flex: none; }
 .signin-dialog { position: relative; width: min(440px, calc(100vw - 32px)); }
 .signin-dialog .sync-form { flex-direction: column; align-items: stretch; }
 .signin-dialog .sync-input { flex: none; width: 100%; }
-.signin-dialog .sync-form .ghost { justify-content: center; height: 36px; }
+.signin-dialog .sync-form .ink { justify-content: center; height: 38px; }
+.sync-form .ink { height: 36px; }
+.sync-links { align-items: baseline; }
 .signin-close { position: absolute; top: 10px; right: 10px; }
 .signin-dialog .note { margin-top: 10px; font-size: 12px; color: var(--muted); }
 .signin-dialog .note.sync-problem { color: var(--danger); }

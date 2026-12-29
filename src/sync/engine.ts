@@ -17,6 +17,10 @@ export const SYNC_CONFIGURED = Boolean(SB_URL && SB_KEY)
 const USER_KEY = 'nd-sync-user'
 const CURSOR_KEY = 'nd-sync-cursor'
 const LAST_KEY = 'nd-sync-last'
+const HAD_KEY = 'nd-had-account'
+
+/** True when someone has signed in from this browser before. */
+export const hadAccount = () => localStorage.getItem(HAD_KEY) !== null
 /** Look a little further back than the last visit: records stored at the same moment must not slip through. */
 const OVERLAP_MS = 10_000
 const PAGE = 200
@@ -270,6 +274,7 @@ async function onSession(sb: SupabaseClient, user: SyncUser | null) {
   }
   if (startedFor === user.id) return
   startedFor = user.id
+  localStorage.setItem(HAD_KEY, '1')
   try {
     if (localStorage.getItem(USER_KEY) !== user.id) await adopt(sb, user)
   } catch (e) {

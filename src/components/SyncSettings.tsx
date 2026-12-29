@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { create } from 'zustand'
 import { go, useUI } from '../store'
 import { Menu } from './Popups'
-import { createAccount, sendSignInCode, signInWithPassword, signOut, SYNC_CONFIGURED, syncNow, useSync, verifySignInCode } from '../sync/engine'
+import { createAccount, hadAccount, sendSignInCode, signInWithPassword, signOut, SYNC_CONFIGURED, syncNow, useSync, verifySignInCode } from '../sync/engine'
 
 const clock = (t: number) => new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 
@@ -20,8 +20,11 @@ function askSignOut() {
 const HINT_KEY = 'nd-signin-hint'
 
 /** Whether the sign-in pop-up is open. */
-export const useSignIn = create<{ open: boolean; show: () => void; hide: () => void }>((set) => ({
+export const useSignIn = create<{ open: boolean; mode: 'signup' | 'signin'; setMode: (m: 'signup' | 'signin') => void; show: () => void; hide: () => void }>((set) => ({
   open: false,
+  // A browser that has never been signed in is offered Sign up; one that has, Sign in.
+  mode: hadAccount() ? 'signin' : 'signup',
+  setMode: (mode) => set({ mode }),
   show: () => {
     localStorage.setItem(HINT_KEY, 'seen')
     set({ open: true })
@@ -29,10 +32,16 @@ export const useSignIn = create<{ open: boolean; show: () => void; hide: () => v
   hide: () => set({ open: false }),
 }))
 
+// Once someone has signed in here, signing out leaves them at Sign in, not Sign up.
+useSync.subscribe((s) => {
+  if (s.user && useSignIn.getState().mode !== 'signin') useSignIn.setState({ mode: 'signin' })
+})
+
 /** Signed out: the Sign in button at the top right, and on a first visit a note under it saying what signing in is for. */
 function SignInButton({ compact }: { compact: boolean }) {
   const ref = useRef<HTMLButtonElement>(null)
   const open = useSignIn((s) => s.open)
+  const word = useSignIn((s) => (s.mode === 'signup' ? 'Sign up' : 'Sign in'))
   const [hint, setHint] = useState(() => localStorage.getItem(HINT_KEY) === null)
   const [at, setAt] = useState<{ top: number; right: number } | null>(null)
 
@@ -58,16 +67,16 @@ function SignInButton({ compact }: { compact: boolean }) {
 
   return (
     <>
-      <button ref={ref} className={compact ? 'profile-btn out' : 'ghost signin-btn'} aria-label={compact ? 'Sign in' : undefined} title="Sign in to save your notes across devices" aria-haspopup="dialog" onClick={signIn}>
-        {compact ? <UserRound size={17} aria-hidden /> : 'Sign in'}
+      <button ref={ref} className={compact ? 'profile-btn out' : 'ghost signin-btn'} aria-label={compact ? word : undefined} title={`${word} to save your notes across devices`} aria-haspopup="dialog" onClick={signIn}>
+        {compact ? <UserRound size={17} aria-hidden /> : word}
       </button>
       {hint && !open && at &&
         createPortal(
           <div className="signin-hint" role="status" style={{ top: at.top, right: at.right }}>
-            <p>Sign in to save your notes across devices.</p>
+            <p>{word} to save your notes across devices.</p>
             <div className="signin-hint-row">
               <button className="ink" onClick={signIn}>
-                Sign in
+                {word}
               </button>
               <button className="text-btn" onClick={dismiss}>
                 Not now
@@ -83,6 +92,7 @@ function SignInButton({ compact }: { compact: boolean }) {
 /** The sign-in pop-up. It closes by itself once the person is signed in. */
 export function SignInDialogHost() {
   const open = useSignIn((s) => s.open)
+  const signingUp = useSignIn((s) => s.mode === 'signup')
   const user = useSync((s) => s.user)
   useEffect(() => {
     if (user && open) useSignIn.getState().hide()
@@ -95,7 +105,7 @@ export function SignInDialogHost() {
         <button className="tb signin-close" aria-label="Close" onClick={close}>
           <X size={18} aria-hidden />
         </button>
-        <h2 id="signin-title">Sign in to NoteDown</h2>
+        <h2 id="signin-title">{signingUp ? 'Create your NoteDown account' : 'Sign in to NoteDown'}</h2>
         <p className="muted">Save your notes across devices. Without signing in, they stay in this browser only.</p>
         <SignInForm focus />
       </div>
@@ -149,8 +159,8 @@ function plain(message: string, creating = false): string {
       ? 'The account could not be created: new accounts are confirmed by email, and too many emails were sent in the last hour. Try again later.'
       : 'Too many sign-in emails were sent in the last hour. Try again later, or use a password instead.'
   }
-  if (/invalid login credentials/i.test(message)) return 'That email and password do not match. If you are new here, press Create account.'
-  if (/already registered|already been registered|user already exists/i.test(message)) return 'There is already an account for that email. Press Sign in instead.'
+  if (/invalid login credentials/i.test(message)) return 'That email and password do not match. If you are new here, choose Sign up.'
+  if (/already registered|already been registered|user already exists/i.test(message)) return 'There is already an account for that email. Choose Sign in instead.'
   if (/email not confirmed/i.test(message)) return 'This account is waiting for its confirmation email. Open the link in that email, then sign in.'
   if (/password/i.test(message) && /least|short|weak|characters/i.test(message)) return 'Choose a longer password: at least 8 characters.'
   if (/invalid.*email|email.*invalid/i.test(message)) return 'That email address does not look right.'
@@ -161,6 +171,9 @@ function plain(message: string, creating = false): string {
 /** The sign-in form: email and password, or an emailed link. Used in Settings and in the sign-in pop-up. */
 export function SignInForm({ focus = false }: { focus?: boolean }) {
   const linkProblem = useSync((s) => s.linkProblem)
+  const mode = useSignIn((s) => s.mode)
+  const setMode = useSignIn((s) => s.setMode)
+  const signingUp = mode === 'signup'
   const [email, setEmail] = useState('')
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [code, setCode] = useState('')
@@ -267,7 +280,7 @@ export function SignInForm({ focus = false }: { focus?: boolean }) {
             className="sync-form"
             onSubmit={(e) => {
               e.preventDefault()
-              void withPassword(false)
+              void withPassword(signingUp)
             }}
           >
             <input
@@ -284,24 +297,35 @@ export function SignInForm({ focus = false }: { focus?: boolean }) {
             <input
               className="sync-input"
               type="password"
-              autoComplete="current-password"
+              autoComplete={signingUp ? 'new-password' : 'current-password'}
               aria-label="Password"
-              placeholder="Password"
+              placeholder={signingUp ? 'Choose a password' : 'Password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
             />
-            <button className="ghost" type="submit" disabled={busy || !email.trim() || !password}>
-              Sign in
-            </button>
-            <button className="ghost" type="button" disabled={busy || !email.trim() || !password} onClick={() => void withPassword(true)}>
-              Create account
+            <button className="ink" type="submit" disabled={busy || !email.trim() || !password}>
+              {signingUp ? 'Sign up' : 'Sign in'}
             </button>
           </form>
           <p className="sync-links">
-            <button className="text-btn" type="button" disabled={busy || !email.trim()} onClick={() => void send()}>
-              Email me a sign-in link instead
+            <span className="muted">{signingUp ? 'Already have an account?' : 'New to NoteDown?'}</span>
+            <button
+              className="text-btn"
+              type="button"
+              onClick={() => {
+                setMode(signingUp ? 'signin' : 'signup')
+                setProblem(null)
+                setNotice(null)
+              }}
+            >
+              {signingUp ? 'Sign in' : 'Sign up'}
             </button>
+            {!signingUp && (
+              <button className="text-btn" type="button" disabled={busy || !email.trim()} onClick={() => void send()}>
+                Email me a sign-in link instead
+              </button>
+            )}
           </p>
           {notice && <p className="note" role="status">{notice}</p>}
           {shown && <p className="note sync-problem" role="alert">{shown}</p>}

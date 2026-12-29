@@ -424,8 +424,9 @@ export function Rail({ tree }: { tree: Tree | undefined }) {
 /** Where sync stands, in the sidebar: an invitation to sign in, or the state of the last sync. Opens Settings. */
 function SyncLink({ rail = false, onNavigate }: { rail?: boolean; onNavigate?: () => void }) {
   const { ready, user, status } = useSync()
+  const word = useSignIn((s) => (s.mode === 'signup' ? 'Sign up' : 'Sign in'))
   if (!SYNC_CONFIGURED || !ready) return null
-  const label = !user ? 'Sign in to sync' : status === 'syncing' ? 'Syncing' : status === 'offline' ? 'Offline' : status === 'error' ? 'Sync problem' : 'Synced'
+  const label = !user ? `${word} to sync` : status === 'syncing' ? 'Syncing' : status === 'offline' ? 'Offline' : status === 'error' ? 'Sync problem' : 'Synced'
   const Icon = !user || status === 'offline' || status === 'error' ? CloudOff : Cloud
   return (
     <a
