@@ -327,6 +327,23 @@ export async function verifySignInCode(email: string, code: string): Promise<str
   return error ? error.message : null
 }
 
+/** Signs in with an email and password. */
+export async function signInWithPassword(email: string, password: string): Promise<{ error?: string; confirm?: boolean }> {
+  const sb = await client()
+  const { error } = await sb.auth.signInWithPassword({ email, password })
+  return error ? { error: error.message } : {}
+}
+
+/** Makes an account. `confirm` is true when the project wants the email address confirmed before the first sign-in. */
+export async function createAccount(email: string, password: string): Promise<{ error?: string; confirm?: boolean }> {
+  const sb = await client()
+  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } })
+  if (error) return { error: error.message }
+  // With confirmation on, Supabase answers an existing address with a user that has no identities, and sends nothing.
+  if (!data.session && data.user && data.user.identities?.length === 0) return { error: 'User already registered' }
+  return { confirm: !data.session }
+}
+
 /** Stops syncing in this browser. The notes stay here. */
 export async function signOut() {
   const sb = await client()

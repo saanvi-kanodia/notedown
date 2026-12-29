@@ -7,21 +7,15 @@ Sync is optional. It needs a free [Supabase](https://supabase.com) project, whic
 1. Sign up at supabase.com and create a new project. Any name and region will do; keep the database password somewhere safe.
 2. Open **SQL Editor**, choose **New query**, paste everything from [`supabase/schema.sql`](../supabase/schema.sql) and press **Run**. It creates one table, `records`, and the rules that let each person see only their own rows. It is safe to run again.
 
-## 2. Set up the sign-in email
+## 2. Choose how people sign in
 
-NoteDown signs people in with a code sent by email.
+NoteDown offers an email and password, with an emailed sign-in link as the alternative.
 
-1. Open **Authentication → URL Configuration**. Set **Site URL** to where your copy runs (for example `https://your-site.vercel.app`), and add `http://localhost:5173` to **Redirect URLs** if you also run it locally.
-2. Open **Authentication → Emails → Magic Link** and make sure the message includes the code, for example:
-
-   ```html
-   <h2>Your NoteDown sign-in code</h2>
-   <p>Enter this code in NoteDown: <strong>{{ .Token }}</strong></p>
-   <p>Or <a href="{{ .ConfirmationURL }}">sign in with this link</a>, in the same browser you asked from.</p>
-   ```
-
-   Use the same text for the **Confirm signup** email, which is what a person gets the first time.
-3. Supabase's built-in email sender is for testing: it sends only a few emails an hour. Before other people use your copy, add your own sender under **Authentication → Emails → SMTP Settings** (Resend, Brevo and similar services have free plans).
+1. Open **Authentication → URL Configuration**. Set **Site URL** to where your copy runs (for example `https://your-site.vercel.app`), and add that address and `http://localhost:5173` to **Redirect URLs**.
+2. Decide about email confirmation, under **Authentication → Sign In / Providers → Email → Confirm email**:
+   - **Off:** people create an account and are signed in at once. No email is sent, so Supabase's email limits never get in the way. Addresses are not checked, and a forgotten password cannot be reset.
+   - **On:** a new account must open a confirmation link first. This needs working email (next step).
+3. Supabase's built-in email sender is for testing: it sends only a few emails an hour, and its templates cannot be edited. For confirmation emails, sign-in links or codes that reach other people reliably, add your own sender under **Authentication → Emails → SMTP Settings** (Resend, Brevo and similar services have free plans). A sign-in link works once, for an hour, and only in the browser that asked for it.
 
 ## 3. Give NoteDown the project's address and key
 

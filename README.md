@@ -25,7 +25,7 @@ Speech to text is the one exception: it uses the browser's own speech recognitio
 
 ## Sync between devices (optional)
 
-A copy of NoteDown can be connected to a [Supabase](https://supabase.com) project. People can then sign in with their email in **Settings → Sync**, and their notes are kept in that project and brought to every device they sign in on. Signed out, nothing leaves the browser. Each person can read and write only their own notes, and the latest edit of a page wins when two devices change it.
+A copy of NoteDown can be connected to a [Supabase](https://supabase.com) project. People can then sign in with an email and password in **Settings → Sync**, and their notes are kept in that project and brought to every device they sign in on. Signed out, nothing leaves the browser. Each person can read and write only their own notes, and the latest edit of a page wins when two devices change it.
 
 Without a Supabase project the Sync section is not shown and the app is local only. To set one up, see [docs/sync-setup.md](docs/sync-setup.md).
 

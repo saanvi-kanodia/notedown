@@ -2,7 +2,7 @@ import { LogOut, RefreshCw, Settings } from 'lucide-react'
 import { useState } from 'react'
 import { go, useUI } from '../store'
 import { Menu } from './Popups'
-import { sendSignInCode, signOut, SYNC_CONFIGURED, syncNow, useSync, verifySignInCode } from '../sync/engine'
+import { createAccount, sendSignInCode, signInWithPassword, signOut, SYNC_CONFIGURED, syncNow, useSync, verifySignInCode } from '../sync/engine'
 
 const clock = (t: number) => new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 
@@ -51,6 +51,18 @@ export function ProfileButton({ className = '' }: { className?: string }) {
   )
 }
 
+/** Supabase's sign-in errors, in plain words. */
+function plain(message: string): string {
+  if (/rate limit|too many|security purposes/i.test(message)) return 'Too many sign-in emails were sent in the last hour. Try again later, or use a password instead.'
+  if (/invalid login credentials/i.test(message)) return 'That email and password do not match. If you are new here, press Create account.'
+  if (/already registered|already been registered|user already exists/i.test(message)) return 'There is already an account for that email. Press Sign in instead.'
+  if (/email not confirmed/i.test(message)) return 'This account is waiting for its confirmation email. Open the link in that email, then sign in.'
+  if (/password/i.test(message) && /least|short|weak|characters/i.test(message)) return 'Choose a longer password: at least 8 characters.'
+  if (/invalid.*email|email.*invalid/i.test(message)) return 'That email address does not look right.'
+  if (/failed to fetch|networkerror|load failed/i.test(message)) return 'Could not reach the sync server. Check your connection and try again.'
+  return message
+}
+
 /** Settings: sign in to keep notes on every device. Not shown in a copy of NoteDown without a sync server. */
 export function SyncSettings() {
   const { ready, user, status, error, lastSync, waiting, linkProblem } = useSync()
@@ -59,6 +71,8 @@ export function SyncSettings() {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [useCode, setUseCode] = useState(false)
+  const [password, setPassword] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
   if (!SYNC_CONFIGURED) return null
@@ -70,7 +84,8 @@ export function SyncSettings() {
     setBusy(true)
     const failed = await sendSignInCode(to)
     setBusy(false)
-    setProblem(failed)
+    setNotice(null)
+    setProblem(failed ? plain(failed) : null)
     if (failed) return
     setSentTo(to)
     setCode('')
@@ -83,6 +98,22 @@ export function SyncSettings() {
     setBusy(false)
     setProblem(failed ? 'That code did not work. Check it, or send a new one.' : null)
     if (!failed) setSentTo(null)
+  }
+
+  const withPassword = async (create: boolean) => {
+    const to = email.trim()
+    if (!to || !password) return
+    if (create && password.length < 8) {
+      setNotice(null)
+      setProblem('Choose a password of at least 8 characters.')
+      return
+    }
+    setBusy(true)
+    const result = create ? await createAccount(to, password) : await signInWithPassword(to, password)
+    setBusy(false)
+    setProblem(result.error ? plain(result.error) : null)
+    setNotice(result.error ? null : result.confirm ? `Account created. Open the confirmation link we emailed to ${to}, then sign in here.` : null)
+    if (!result.error) setPassword('')
   }
 
   return (
@@ -177,23 +208,42 @@ export function SyncSettings() {
             className="sync-form"
             onSubmit={(e) => {
               e.preventDefault()
-              void send()
+              void withPassword(false)
             }}
           >
             <input
               className="sync-input"
               type="email"
-              autoComplete="email"
+              autoComplete="username"
               aria-label="Email address"
               placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
             />
-            <button className="ghost" type="submit" disabled={busy || !email.trim()}>
-              Email me a sign-in link
+            <input
+              className="sync-input"
+              type="password"
+              autoComplete="current-password"
+              aria-label="Password"
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            <button className="ghost" type="submit" disabled={busy || !email.trim() || !password}>
+              Sign in
+            </button>
+            <button className="ghost" type="button" disabled={busy || !email.trim() || !password} onClick={() => void withPassword(true)}>
+              Create account
             </button>
           </form>
+          <p className="sync-links">
+            <button className="text-btn" type="button" disabled={busy || !email.trim()} onClick={() => void send()}>
+              Email me a sign-in link instead
+            </button>
+          </p>
+          {notice && <p className="note" role="status">{notice}</p>}
           {shown && <p className="note sync-problem" role="alert">{shown}</p>}
         </>
       )}
