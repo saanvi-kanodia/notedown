@@ -220,8 +220,8 @@ function plain(message: string, creating = false): string {
       ? 'The account could not be created: new accounts are confirmed by email, and too many emails were sent in the last hour. Try again later.'
       : 'Too many sign-in emails were sent in the last hour. Try again later, or use a password instead.'
   }
-  if (/invalid login credentials/i.test(message)) return 'That email and password do not match. If you are new here, choose Sign up.'
-  if (/already registered|already been registered|user already exists/i.test(message)) return 'There is already an account for that email. Choose Sign in instead.'
+  if (/invalid login credentials/i.test(message)) return 'That email and password do not match. If you first signed in with an emailed link, your account has no password yet: press “Email me a sign-in link instead”, then set one from your profile circle.'
+  if (/already registered|already been registered|user already exists/i.test(message)) return 'There is already an account for that email. Choose Sign in. If you never set a password, use the emailed link there.'
   if (/email not confirmed/i.test(message)) return 'This account is waiting for its confirmation email. Open the link in that email, then sign in.'
   if (/different from the old/i.test(message)) return 'That is already your password. Choose a different one.'
   if (/reauthenticat|session.*(missing|expired)/i.test(message)) return 'For safety, sign out and sign in again, then set the password.'
