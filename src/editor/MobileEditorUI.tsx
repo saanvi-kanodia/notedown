@@ -35,7 +35,7 @@ import { usePen } from './drawing'
 import { useInkMode } from './pageink'
 import { pickImage } from './slash'
 import { addSticky } from './stickies'
-import { toggleDictation } from './dictate'
+import { DictateButton, toggleDictation } from './dictate'
 
 export type MobileSheet = null | 'format' | 'insert'
 export type ColorTab = null | 'text' | 'highlight'
@@ -233,9 +233,11 @@ export function MobileEditTopBar({
 /** Bottom quick-formatting bar docked above the keyboard while editing on mobile. */
 export function MobileQuickFormatBar({
   editor,
+  pageId,
   onOpenColor,
 }: {
   editor: TEditor
+  pageId: string
   onOpenColor: (tab: 'text' | 'highlight') => void
 }) {
   const s = useFormatState(editor)
@@ -256,6 +258,7 @@ export function MobileQuickFormatBar({
       aria-label="Quick formatting"
       style={kbOffset ? { bottom: kbOffset } : undefined}
     >
+      <DictateButton editor={editor} pageId={pageId} />
       <div className="m-fmt-scroll">
         <button
           className="m-fmt-btn"

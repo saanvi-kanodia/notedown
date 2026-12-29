@@ -64,6 +64,7 @@
   --draw-purple: #9065b0;
   --link: #37352f;
   --danger: #eb5757;
+  --dictate-on-ink: #ffffff;
   --danger-soft: #fdebec;
   --important: #cb912f;
   --check: #2383e2;
@@ -753,8 +754,8 @@ svg.lucide { flex: none; }
   width: calc(100% - 40px); max-width: 940px; padding: 3px;
   border: 1px solid var(--toolbar-line); border-radius: 10px; background: var(--toolbar-bg);
 }
-.toolbar .sep { width: 1px; height: 18px; margin: 0 1px; background: var(--line-strong); }
-.sticky-head > .toolbar .tb:not(.sm) { min-width: 29px; }
+.toolbar .sep { width: 1px; height: 18px; margin: 0 3px; background: var(--line-strong); }
+.sticky-head > .toolbar .tb:not(.sm) { min-width: 30px; }
 .toolbar .block-select { min-width: 112px; justify-content: space-between; padding: 0 6px 0 8px; }
 .toolbar .font-select { min-width: 92px; max-width: 128px; }
 .toolbar .font-select > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1209,7 +1210,21 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
   padding: 4px 4px 4px 12px; border: 1px solid var(--toolbar-line); border-radius: 10px; background: var(--pop-bg); box-shadow: var(--pop-shadow);
 }
 .dictate-mic { flex: none; color: var(--danger); animation: dictate-pulse 1.4s ease-in-out infinite; }
-.toolbar .tb.dictating { color: var(--danger); }
+/* The round microphone button rides at the bottom right of the page, above the footer. */
+.sheet > .dictate-dock { position: sticky; bottom: 52px; z-index: 5; flex: none; width: 100%; max-width: none; height: 0; margin: auto 0 0; padding: 0; align-self: stretch; pointer-events: none; }
+.sheet:has(> .dictate-dock) > .page-foot { margin-top: 0; }
+.dictate-fab {
+  position: absolute; right: 20px; bottom: 0; display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px;
+  border: 0; border-radius: 50%; background: var(--btn); color: var(--btn-ink); box-shadow: var(--pop-shadow); pointer-events: auto; cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.14s ease;
+}
+.dictate-fab:hover { background: var(--btn-hover); }
+.dictate-fab:active { transform: scale(0.95); }
+.dictate-fab:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.dictate-fab.on, .dictate-fab.on:hover { background: var(--danger); color: var(--dictate-on-ink); }
+.dictate-fab.on::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--danger); animation: dictate-ring 1.6s ease-out infinite; pointer-events: none; }
+.m-fmt-bar > .dictate-fab { right: 14px; bottom: calc(100% + 12px); }
+@keyframes dictate-ring { from { transform: scale(1); opacity: 0.7; } to { transform: scale(1.5); opacity: 0; } }
 /* The newest words matter most, so a long phrase is cut at its start. */
 .dictate-heard { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: left; font-size: 13px; color: var(--ink); }
 .dictate-heard.idle { direction: ltr; color: var(--muted); }
@@ -1221,7 +1236,8 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .dictate-lang:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .dictate-lang option { background: var(--pop-bg); color: var(--ink); }
 @keyframes dictate-pulse { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .dictate-mic { animation: none; } .dictate-lang { transition: none; } }
+@media (max-width: 640px) { .dictate-lang { max-width: 104px; } }
+@media (prefers-reduced-motion: reduce) { .dictate-mic, .dictate-fab.on::after { animation: none; } .dictate-lang, .dictate-fab { transition: none; } .dictate-fab:active { transform: none; } }
 
 /* ---------- Ink on the page ---------- */
 .sheet { position: relative; }

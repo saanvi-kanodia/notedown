@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
-import { Mic } from 'lucide-react'
+import { Mic, Square } from 'lucide-react'
 import { create } from 'zustand'
 import { useUI } from '../store'
 
@@ -209,6 +209,24 @@ function setLang(code: string) {
     editor.on('destroy', onDestroy)
     listen(editor, page)
   }
+}
+
+/** The round microphone button that floats at the bottom right of a page. */
+export function DictateButton({ editor, pageId }: { editor: Editor; pageId: string }) {
+  const on = useDictate((s) => s.page === pageId)
+  return (
+    <button
+      className={`dictate-fab${on ? ' on' : ''}`}
+      aria-label="Speech to text"
+      aria-pressed={on}
+      title={on ? 'Stop listening' : 'Speech to text'}
+      // Keep the cursor where it is in the page.
+      onPointerDown={(e) => e.preventDefault()}
+      onClick={() => toggleDictation(editor, pageId)}
+    >
+      {on ? <Square size={18} aria-hidden fill="currentColor" /> : <Mic size={22} aria-hidden />}
+    </button>
+  )
 }
 
 /** Shown under the toolbar while a page is being dictated into. */
