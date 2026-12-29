@@ -24,6 +24,7 @@ import { CodeBlock } from './codeblock'
 import { DictateBar, DictateButton, stopDictation, useDictate } from './dictate'
 import { PageImage } from './image'
 import { LinkOpen } from './linkopen'
+import { LinkCard, LinkPreviewBar } from './linkpreview'
 import { addSticky, StickyLayer } from './stickies'
 import { Callout, imageToDataUrl, PageLink } from './nodes'
 import { pickImage, SlashCommand } from './slash'
@@ -143,6 +144,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
         CodeBlock,
         Callout,
         PageLink,
+        LinkCard,
         Drawing,
         FindReplace,
         LinkKey,
@@ -313,6 +315,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
         {title}
         <EditorContent editor={editor} />
       </div>
+      {editor && !inking && (!mobile || editing) && <LinkPreviewBar editor={editor} />}
       <PageInkLayer ink={ink} docRef={docRef} />
       <StickyLayer pageId={pageId} docRef={docRef} />
       {!mobile && !inking && (

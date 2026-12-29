@@ -9,7 +9,7 @@ import { go } from '../store'
 
 const ROUTE = /^#(\/(?:page\/[\w-]+(?:\/[\w-]+)?|notes(?:\/archive)?|trash|settings)?)$/
 
-function follow(href: string) {
+export function follow(href: string) {
   let url: URL
   try {
     url = new URL(href, window.location.href)
@@ -41,8 +41,8 @@ export const LinkOpen = Extension.create({
           handleClick(view, _pos, event) {
             if (event.button !== 0) return false
             const a = (event.target as HTMLElement).closest?.('a[href]')
-            // Page links (from /Subpage) handle their own clicks.
-            if (!a || !view.dom.contains(a) || a.classList.contains('page-link')) return false
+            // Page links (from /Subpage) and link previews handle their own clicks.
+            if (!a || !view.dom.contains(a) || a.matches('.page-link, .link-card')) return false
             event.preventDefault()
             follow(a.getAttribute('href') ?? '')
             return true

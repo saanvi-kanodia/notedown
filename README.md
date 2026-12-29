@@ -21,7 +21,9 @@ Live: https://notedown-alpha.vercel.app
 
 Everything you write is kept in your browser (IndexedDB), and NoteDown works with no account. Each browser and each web address has its own notes; to move them, use **Settings → Backup → Export** and **Import** on the other one.
 
-Speech to text is the one exception: it uses the browser's own speech recognition, and Chrome and Edge send the audio to their speech service while the microphone is on. Nothing is sent unless you press the microphone button.
+There are two exceptions. Speech to text uses the browser's own speech recognition, and Chrome and Edge send the audio to their speech service while the microphone is on. Nothing is sent unless you press the microphone button.
+
+Link previews are the second: when you press **Show preview** on a link, that link's address is sent to the site's own server, which reads the linked page's title, description and picture address. The server keeps nothing. The card then loads its picture from the linked site each time the page is shown.
 
 Copies hosted on Vercel, including the live site, count visits with Vercel Web Analytics. It records which kind of screen was opened, such as Home or a page, but not which page or anything in it. Copies run anywhere else count nothing.
 
