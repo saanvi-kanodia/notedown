@@ -9,6 +9,7 @@ import { fontById, FONT_GROUPS, fontStack, GOOGLE_FONTS, loadPreviews } from '..
 import { deleteForever, moveToTrash, newChild, newNotebook, newPage } from '../actions'
 import { db, emptyTrash, pathOf, renameNode, restoreNode, setSetting, type TreeNode } from '../db'
 import { currentBackdrop, setBackdrop, setTheme, useCustomBackdropUrl, usePrefs, type Tree } from '../data'
+import { glimpse } from '../glimpse'
 import { go, useIsMobile, useUI } from '../store'
 import { backdropThumb, THEMES, type PageFont, type Theme } from '../themes'
 import { deleteNoteForever, restoreNote, useTrashedNotes } from '../notes'
@@ -96,12 +97,12 @@ function MobileHomeView({ tree }: { tree: Tree }) {
 
   const visiblePages = activeFolder === null ? sortedPages(allPages) : activeFolder === 'root' ? [] : sortedPages(tree.kids(activeFolder.id).filter((k) => k.kind === 'page'))
   const ids = visiblePages.map((p) => p.id).join(',')
-  const texts = useLiveQuery(
+  const looks = useLiveQuery(
     async () => {
-      const docs = await db.docs.bulkGet(ids ? ids.split(',') : [])
-      return new Map(docs.filter((d) => !!d).map((d) => [d!.id, d!.text.slice(0, 260)]))
+      const docs = layout === 'grid' && ids ? await db.docs.bulkGet(ids.split(',')) : []
+      return new Map(docs.filter((d) => !!d).map((d) => [d!.id, glimpse(d!.content, tree.byId.get(d!.id)?.title ?? '')]))
     },
-    [ids],
+    [ids, layout],
   )
 
   const notebooks = tree.kids(null)
@@ -248,30 +249,27 @@ function MobileHomeView({ tree }: { tree: Tree }) {
               {visiblePages.map((n) => {
                 const path = pathOf(n, tree.byId)
                 const nb = path[0]
-                const snippet = texts?.get(n.id) ?? ''
+                const look = looks?.get(n.id)
                 return (
                   <div key={n.id} className="m-doc-card">
-                    <a className="m-doc-thumb" href={`#/page/${n.id}`} data-paper={n.paper && n.paper !== 'plain' ? n.paper : undefined}>
-                      <span className="m-doc-paper">
-                        <span className="m-doc-p-title">{n.title || 'Untitled'}</span>
-                        <span className="m-doc-p-body">{snippet || 'Empty page'}</span>
+                    <a className="m-doc-open" href={`#/page/${n.id}`}>
+                      {look?.image && (
+                        <img key={look.image} className="m-doc-pic" src={look.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.hidden = true)} />
+                      )}
+                      <span className="m-doc-title">{n.title || 'Untitled'}</span>
+                      {looks && <span className="m-doc-text">{look?.text || (look?.image ? '' : 'Empty page')}</span>}
+                      <span className="m-doc-foot">
+                        <FileText size={14} style={{ color: nb?.color }} aria-hidden />
+                        {edited(n.updatedAt).replace(/^Edited /, '').replace(/^y/, 'Y')}
                       </span>
                     </a>
-                    <div className="m-doc-foot">
-                      <a className="m-doc-link" href={`#/page/${n.id}`}>
-                        <span className="m-doc-ico" style={{ color: nb?.color }} aria-hidden>
-                          <FileText size={16} />
-                        </span>
-                        <span className="m-doc-title">{n.title || 'Untitled'}</span>
-                      </a>
-                      <button
-                        className="m-doc-more"
-                        aria-label={`More options for ${n.title || 'Untitled'}`}
-                        onClick={(e) => setCardMenu({ anchor: e.currentTarget, node: n })}
-                      >
-                        <MoreVertical size={18} aria-hidden />
-                      </button>
-                    </div>
+                    <button
+                      className="m-doc-more"
+                      aria-label={`More options for ${n.title || 'Untitled'}`}
+                      onClick={(e) => setCardMenu({ anchor: e.currentTarget, node: n })}
+                    >
+                      <MoreVertical size={18} aria-hidden />
+                    </button>
                   </div>
                 )
               })}
