@@ -72,9 +72,14 @@ function recognitionCtor(): RecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
 }
 
+/** iPad and iPhone. An iPad says it is a Mac, so the touch screen gives it away. */
+const APPLE_TOUCH = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+
 const ERRORS: Record<string, string> = {
   'not-allowed': 'Microphone access is blocked. Allow the microphone for this site in your browser, then try again.',
-  'service-not-allowed': 'Speech to text is turned off in this browser.',
+  'service-not-allowed': APPLE_TOUCH
+    ? 'Speech to text is turned off. Turn on Dictation in Settings › General › Keyboard, then try again.'
+    : 'Speech to text is turned off in this browser.',
   'audio-capture': 'No microphone was found.',
   network: 'Speech to text needs an internet connection.',
   'language-not-supported': 'This browser cannot listen in that language. Pick another one.',
@@ -84,6 +89,14 @@ let rec: Recognition | null = null
 let target: Editor | null = null
 let quickEnds = 0
 let startedAt = 0
+/** The session has ended once and been started again, without a press of the button. */
+let resumed = false
+// Browsers differ in how they report words. Chrome marks each phrase final as you go; Safari can hold a whole
+// session as one unfinished phrase, and some browsers send a final phrase again, or again with more words on it.
+/** The final phrases already typed in this session, by their place in the results. */
+let typed: string[] = []
+/** Words heard but not yet marked final. They are typed when the session ends, so none are lost. */
+let pending = ''
 
 function say(text: string) {
   useUI.getState().showToast({ text })
@@ -197,6 +210,13 @@ function typePhrase(editor: Editor, raw: string) {
   sentenceTimer = window.setTimeout(closeSentence, SENTENCE_PAUSE)
 }
 
+/** Types the words heard but never marked final. */
+function flush(editor: Editor) {
+  const words = pending
+  pending = ''
+  if (words) typePhrase(editor, words)
+}
+
 function listen(editor: Editor, pageId: string) {
   const Ctor = recognitionCtor()
   if (!Ctor) return
@@ -205,15 +225,26 @@ function listen(editor: Editor, pageId: string) {
   target = editor
   r.continuous = true
   r.interimResults = true
-  r.lang = useDictate.getState().lang || navigator.language || 'en-US'
+  const lang = useDictate.getState().lang || navigator.language || 'en-US'
+  // Safari does not know Chrome's name for Mandarin; both know this one.
+  r.lang = lang.startsWith('cmn') ? 'zh-CN' : lang
   r.onresult = (e) => {
     if (rec !== r) return
     let interim = ''
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const res = e.results[i]
-      if (res.isFinal) typePhrase(editor, res[0].transcript)
-      else interim += res[0].transcript
+      const heard = res[0].transcript
+      if (!res.isFinal) {
+        interim += heard
+        continue
+      }
+      // Type a final phrase once, and only the new words if it comes back longer.
+      const was = typed[i]
+      if (was === undefined) typePhrase(editor, heard)
+      else if (heard !== was && heard.startsWith(was)) typePhrase(editor, heard.slice(was.length))
+      typed[i] = heard
     }
+    pending = interim.trim()
     // Still talking, so the sentence is not over yet.
     if (interim.trim()) holdSentence()
     useDictate.setState({ interim: interim.trim() })
@@ -222,11 +253,14 @@ function listen(editor: Editor, pageId: string) {
     if (rec !== r) return
     // Silence and our own restarts are not failures.
     if (e.error === 'no-speech' || e.error === 'aborted') return
-    say(ERRORS[e.error] ?? 'Speech to text stopped unexpectedly.')
+    // Some browsers let the microphone start only on a press, so they refuse to carry on after a pause.
+    if (e.error === 'not-allowed' && resumed) say('Speech to text paused. Press the microphone to carry on.')
+    else say(ERRORS[e.error] ?? 'Speech to text stopped unexpectedly.')
     stopDictation()
   }
   r.onend = () => {
     if (rec !== r) return
+    flush(editor)
     // The browser ends a session after a pause; carry on listening until told to stop.
     quickEnds = Date.now() - startedAt < 1000 ? quickEnds + 1 : 0
     if (quickEnds >= 3 || editor.isDestroyed) {
@@ -235,17 +269,26 @@ function listen(editor: Editor, pageId: string) {
       return
     }
     useDictate.setState({ interim: '' })
+    resumed = true
     begin(r)
   }
   useDictate.setState({ page: pageId, interim: '' })
+  resumed = false
   begin(r)
 }
 
-function begin(r: Recognition) {
+function begin(r: Recognition, again = true) {
   startedAt = Date.now()
+  typed = []
+  pending = ''
   try {
     r.start()
   } catch {
+    // Safari can still be closing the last session when asked to start the next; give it a moment, once.
+    if (again && resumed) {
+      window.setTimeout(() => rec === r && begin(r, false), 300)
+      return
+    }
     say('Speech to text could not start.')
     stopDictation()
   }
@@ -254,6 +297,9 @@ function begin(r: Recognition) {
 const onDestroy = () => stopDictation()
 
 export function stopDictation() {
+  // Words still being heard when you press Stop are kept.
+  if (target) flush(target)
+  pending = ''
   closeSentence()
   const r = rec
   rec = null
@@ -273,7 +319,7 @@ export function stopDictation() {
 
 export function startDictation(editor: Editor, pageId: string) {
   if (!recognitionCtor()) {
-    say('Speech to text is not available in this browser. Try Chrome, Edge or Safari.')
+    say(APPLE_TOUCH ? 'Speech to text is not available here. On an iPad or iPhone it works in Safari.' : 'Speech to text is not available in this browser. Try Chrome, Edge or Safari.')
     return
   }
   stopDictation()
