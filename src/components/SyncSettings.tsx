@@ -76,7 +76,7 @@ export function SyncSettings() {
         </>
       ) : sentTo && !problem?.startsWith('Could not') ? (
         <>
-          <p className="muted">We emailed a sign-in code to {sentTo}. Enter it here, or open the link in that email in this browser.</p>
+          <p className="muted">We emailed a sign-in link to {sentTo}. Open it in this browser. If the email has a code, you can enter that here instead.</p>
           <form
             className="sync-form"
             onSubmit={(e) => {
