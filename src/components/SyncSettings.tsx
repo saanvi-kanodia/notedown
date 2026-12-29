@@ -133,7 +133,7 @@ export function SyncSettings() {
               required
             />
             <button className="ghost" type="submit" disabled={busy || !email.trim()}>
-              Email me a sign-in code
+              Email me a sign-in link
             </button>
           </form>
           {problem && <p className="note sync-problem" role="alert">{problem}</p>}

@@ -1,6 +1,7 @@
-import { ChevronRight, Columns2, FileText, GripHorizontal, House, MoreHorizontal, MoreVertical, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Settings, Trash2, X } from 'lucide-react'
+import { ChevronRight, Cloud, CloudOff, Columns2, FileText, GripHorizontal, House, MoreHorizontal, MoreVertical, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Settings, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { SYNC_CONFIGURED, useSync } from '../sync/engine'
 import { moveToTrash, newChild, newNotebook } from '../actions'
 import { canHold, moveNode, renameNode, type TreeNode } from '../db'
 import type { Tree } from '../data'
@@ -53,6 +54,7 @@ export function Sidebar({ tree, mobile = false, onNavigate }: { tree: Tree | und
         </ul>
       )}
       <div style={{ flex: 1, minHeight: 24 }} />
+      <SyncLink onNavigate={onNavigate} />
       <a className="nav-link" href="#/trash" aria-current={route.name === 'trash' ? 'page' : undefined} onClick={onNavigate}>
         <Trash2 size={16} aria-hidden />
         Trash
@@ -400,6 +402,7 @@ export function Rail({ tree }: { tree: Tree | undefined }) {
         </button>
       ))}
       <div style={{ flex: 1, minHeight: 24 }} />
+      <SyncLink rail />
       <a className="nav-link" href="#/trash" aria-label="Trash" title="Trash" aria-current={route.name === 'trash' ? 'page' : undefined}>
         <Trash2 size={16} aria-hidden />
       </a>
@@ -407,5 +410,19 @@ export function Rail({ tree }: { tree: Tree | undefined }) {
         <Settings size={16} aria-hidden />
       </a>
     </nav>
+  )
+}
+
+/** Where sync stands, in the sidebar: an invitation to sign in, or the state of the last sync. Opens Settings. */
+function SyncLink({ rail = false, onNavigate }: { rail?: boolean; onNavigate?: () => void }) {
+  const { ready, user, status } = useSync()
+  if (!SYNC_CONFIGURED || !ready) return null
+  const label = !user ? 'Sign in to sync' : status === 'syncing' ? 'Syncing' : status === 'offline' ? 'Offline' : status === 'error' ? 'Sync problem' : 'Synced'
+  const Icon = !user || status === 'offline' || status === 'error' ? CloudOff : Cloud
+  return (
+    <a className="nav-link sync-link" href="#/settings" aria-label={rail ? label : undefined} title={rail ? label : undefined} onClick={onNavigate}>
+      <Icon size={16} aria-hidden />
+      {!rail && label}
+    </a>
   )
 }

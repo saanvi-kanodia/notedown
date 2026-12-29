@@ -678,6 +678,8 @@ export function SettingsView() {
         </div>
         <div className="settings">
           <div className="settings-body">
+            <SyncSettings />
+
             <h2>Theme</h2>
             <div className="theme-grid" role="radiogroup" aria-label="Theme">
               {THEMES.map((t) => (
@@ -815,8 +817,6 @@ export function SettingsView() {
                 <p className="note">Fonts in the groups come from Google Fonts, fetched when you pick one. Your notes stay on this device.</p>
               </div>
             )}
-
-            <SyncSettings />
 
             <h2>Storage</h2>
             <p className="muted">
