@@ -37,6 +37,8 @@ interface SyncState {
   lastSync: number | null
   /** Changes on this device not yet sent. */
   waiting: number
+  /** Why an emailed sign-in link did not work, when one was just opened. */
+  linkProblem: string | null
 }
 
 export const useSync = create<SyncState>(() => ({
@@ -46,6 +48,7 @@ export const useSync = create<SyncState>(() => ({
   error: null,
   lastSync: Number(localStorage.getItem(LAST_KEY)) || null,
   waiting: 0,
+  linkProblem: null,
 }))
 
 interface RemoteRow {
@@ -275,13 +278,25 @@ async function onSession(sb: SupabaseClient, user: SyncUser | null) {
     return
   }
   setTracking(true, schedule)
-  useSync.setState({ ready: true, user, waiting: dirtyCount() })
+  useSync.setState({ ready: true, user, waiting: dirtyCount(), linkProblem: null })
   void syncNow()
 }
 
 /** Called once when the app starts. Does nothing in a copy of NoteDown without a sync server. */
 export async function initSync() {
   if (!SYNC_CONFIGURED) return
+  // An emailed link that could not sign in comes back with the reason in the address.
+  const back = new URLSearchParams(location.search)
+  const hashBack = new URLSearchParams(location.hash.startsWith('#error') ? location.hash.slice(1) : '')
+  if (back.get('error') || back.get('error_code') || hashBack.get('error')) {
+    const expired = /expired|invalid/i.test(`${back.get('error_code')} ${back.get('error_description')} ${hashBack.get('error_code')} ${hashBack.get('error_description')}`)
+    useSync.setState({
+      linkProblem: expired
+        ? 'That sign-in link has expired or was already used. Send a new one and open the newest email.'
+        : 'That sign-in link did not work. Send a new one.',
+    })
+    history.replaceState(null, '', location.pathname + '#/settings')
+  }
   // Changes made while signed in are noted from the first moment, before the saved sign-in has been checked.
   if (localStorage.getItem(USER_KEY)) setTracking(true, schedule)
   const sb = await client()

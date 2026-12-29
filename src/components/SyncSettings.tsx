@@ -7,23 +7,28 @@ const clock = (t: number) => new Date(t).toLocaleString([], { day: 'numeric', mo
 
 /** Settings: sign in to keep notes on every device. Not shown in a copy of NoteDown without a sync server. */
 export function SyncSettings() {
-  const { ready, user, status, error, lastSync, waiting } = useSync()
+  const { ready, user, status, error, lastSync, waiting, linkProblem } = useSync()
   const [email, setEmail] = useState('')
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
+  const [useCode, setUseCode] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
   if (!SYNC_CONFIGURED) return null
+  const shown = problem ?? linkProblem
 
   const send = async () => {
     const to = email.trim()
     if (!to) return
     setBusy(true)
-    setProblem(await sendSignInCode(to))
+    const failed = await sendSignInCode(to)
     setBusy(false)
+    setProblem(failed)
+    if (failed) return
     setSentTo(to)
     setCode('')
+    setUseCode(false)
   }
   const verify = async () => {
     if (!sentTo || !code.trim()) return
@@ -74,28 +79,37 @@ export function SyncSettings() {
             </button>
           </div>
         </>
-      ) : sentTo && !problem?.startsWith('Could not') ? (
+      ) : sentTo ? (
         <>
-          <p className="muted">We emailed a sign-in link to {sentTo}. Open it in this browser. If the email has a code, you can enter that here instead.</p>
-          <form
-            className="sync-form"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void verify()
-            }}
-          >
-            <input
-              className="sync-input code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              aria-label="Sign-in code"
-              placeholder="Code"
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 10))}
-              autoFocus
-            />
-            <button className="ghost" type="submit" disabled={busy || code.length < 6}>
-              Sign in
+          <p className="muted" role="status">
+            We emailed a sign-in link to {sentTo}. Open the link in this browser and you are signed in; this page updates by itself.
+          </p>
+          {useCode ? (
+            <form
+              className="sync-form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void verify()
+              }}
+            >
+              <input
+                className="sync-input code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                aria-label="Sign-in code"
+                placeholder="Code"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                autoFocus
+              />
+              <button className="ghost" type="submit" disabled={busy || code.length < 6}>
+                Sign in
+              </button>
+            </form>
+          ) : null}
+          <p className="sync-links">
+            <button className="text-btn" type="button" disabled={busy} onClick={() => void send()}>
+              Send it again
             </button>
             <button
               className="text-btn"
@@ -107,8 +121,13 @@ export function SyncSettings() {
             >
               Use a different email
             </button>
-          </form>
-          {problem && <p className="note sync-problem" role="alert">{problem}</p>}
+            {!useCode && (
+              <button className="text-btn" type="button" onClick={() => setUseCode(true)}>
+                The email has a code
+              </button>
+            )}
+          </p>
+          {shown && <p className="note sync-problem" role="alert">{shown}</p>}
         </>
       ) : (
         <>
@@ -136,7 +155,7 @@ export function SyncSettings() {
               Email me a sign-in link
             </button>
           </form>
-          {problem && <p className="note sync-problem" role="alert">{problem}</p>}
+          {shown && <p className="note sync-problem" role="alert">{shown}</p>}
         </>
       )}
     </>

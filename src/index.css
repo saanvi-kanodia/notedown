@@ -485,6 +485,7 @@ kbd {
 .sync-input.code { flex-basis: 140px; font-variant-numeric: tabular-nums; }
 .sync-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .view .note.sync-problem { color: var(--danger); }
+.sync-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; font-size: 13px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 svg.lucide { flex: none; }
 
