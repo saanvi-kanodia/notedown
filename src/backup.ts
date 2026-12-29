@@ -89,7 +89,8 @@ export async function importBackup(file: File) {
     body: `The backup from ${when} has ${pages} page${pages === 1 ? '' : 's'} and ${b.notes.length} quick note${b.notes.length === 1 ? '' : 's'}. What is in this browser now is replaced, including the trash.`,
     confirm: 'Replace',
     onConfirm: async () => {
-      const files: FileRow[] = await Promise.all(b.files.map(async ({ data, ...rest }) => ({ ...rest, blob: await (await fetch(data)).blob() })))
+      // A backup carries its files inside it; an address pointing elsewhere is not fetched.
+      const files: FileRow[] = await Promise.all(b.files.filter((f) => typeof f.data === 'string' && f.data.startsWith('data:')).map(async ({ data, ...rest }) => ({ ...rest, blob: await (await fetch(data)).blob() })))
       await db.transaction('rw', [db.nodes, db.docs, db.notes, db.inks, db.stickies, db.settings, db.files], async () => {
         await Promise.all([db.nodes.clear(), db.docs.clear(), db.notes.clear(), db.inks.clear(), db.stickies.clear(), db.settings.clear(), db.files.clear()])
         await Promise.all([

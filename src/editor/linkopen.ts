@@ -16,6 +16,8 @@ function follow(href: string) {
   } catch {
     return
   }
+  // Only ordinary addresses are followed; a link that would run script is ignored wherever it came from.
+  if (!/^(https?|mailto|tel):$/.test(url.protocol)) return
   const route = url.hash.match(ROUTE)?.[1]
   if (route !== undefined && url.origin === window.location.origin) return go(route || '/')
   const page = url.hash.match(/^#\/page\/([\w-]+)/)?.[1]
@@ -24,7 +26,7 @@ function follow(href: string) {
     void db.nodes.get(page).then((n) => (n && !n.trashedAt ? go(`/page/${page}`) : open(url.href)))
     return
   }
-  if (/^(https?|mailto|tel):$/.test(url.protocol)) open(url.href)
+  open(url.href)
 }
 
 const open = (href: string) => window.open(href, '_blank', 'noopener,noreferrer')

@@ -14,6 +14,12 @@ create table if not exists public.records (
   primary key (user_id, tbl, id)
 );
 
+-- Only the kinds of record NoteDown syncs, with ids of a sensible length.
+alter table public.records drop constraint if exists records_known_table;
+alter table public.records add constraint records_known_table check (tbl in ('nodes', 'docs', 'notes', 'inks', 'stickies', 'settings'));
+alter table public.records drop constraint if exists records_short_id;
+alter table public.records add constraint records_short_id check (char_length(id) between 1 and 100);
+
 create index if not exists records_pull on public.records (user_id, updated_at);
 
 alter table public.records enable row level security;

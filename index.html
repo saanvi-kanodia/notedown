@@ -7,28 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
     <title>NoteDown</title>
-    <script>
-      try {
-        var t = localStorage.getItem('nd-theme');
-        // First visit opens on Forest.
-        document.documentElement.dataset.theme = t || 'forest';
-        // Pages can be solid instead of glass.
-        if (localStorage.getItem('nd-glass') === 'off') document.documentElement.dataset.glass = 'off';
-        // A Google page font goes in before the first paint, so pages do not flash the default font.
-        var f = JSON.parse(localStorage.getItem('nd-font') || 'null');
-        if (f && f.href && f.stack) {
-          var l = document.createElement('link');
-          l.id = 'nd-page-font';
-          l.rel = 'stylesheet';
-          l.href = f.href;
-          document.head.appendChild(l);
-          document.documentElement.dataset.font = 'google';
-          document.documentElement.style.setProperty('--page-font', f.stack);
-          document.documentElement.style.setProperty('--head-font', f.stack);
-          document.documentElement.style.setProperty('--page-scale', String(f.scale || 1));
-        }
-      } catch (e) {}
-    </script>
+    <script src="/boot.js"></script>
   </head>
   <body>
     <div id="root"></div>
