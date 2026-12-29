@@ -1,5 +1,7 @@
-import { LogOut, RefreshCw, Settings } from 'lucide-react'
-import { useState } from 'react'
+import { LogOut, RefreshCw, Settings, UserRound, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { create } from 'zustand'
 import { go, useUI } from '../store'
 import { Menu } from './Popups'
 import { createAccount, sendSignInCode, signInWithPassword, signOut, SYNC_CONFIGURED, syncNow, useSync, verifySignInCode } from '../sync/engine'
@@ -15,11 +17,100 @@ function askSignOut() {
   })
 }
 
+const HINT_KEY = 'nd-signin-hint'
+
+/** Whether the sign-in pop-up is open. */
+export const useSignIn = create<{ open: boolean; show: () => void; hide: () => void }>((set) => ({
+  open: false,
+  show: () => {
+    localStorage.setItem(HINT_KEY, 'seen')
+    set({ open: true })
+  },
+  hide: () => set({ open: false }),
+}))
+
+/** Signed out: the Sign in button at the top right, and on a first visit a note under it saying what signing in is for. */
+function SignInButton({ compact }: { compact: boolean }) {
+  const ref = useRef<HTMLButtonElement>(null)
+  const open = useSignIn((s) => s.open)
+  const [hint, setHint] = useState(() => localStorage.getItem(HINT_KEY) === null)
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null)
+
+  useLayoutEffect(() => {
+    if (!hint) return
+    const place = () => {
+      const r = ref.current?.getBoundingClientRect()
+      if (r) setAt({ top: r.bottom + 10, right: Math.max(8, window.innerWidth - r.right - 4) })
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [hint])
+
+  const dismiss = () => {
+    localStorage.setItem(HINT_KEY, 'seen')
+    setHint(false)
+  }
+  const signIn = () => {
+    setHint(false)
+    useSignIn.getState().show()
+  }
+
+  return (
+    <>
+      <button ref={ref} className={compact ? 'profile-btn out' : 'ghost signin-btn'} aria-label={compact ? 'Sign in' : undefined} title="Sign in to save your notes across devices" aria-haspopup="dialog" onClick={signIn}>
+        {compact ? <UserRound size={17} aria-hidden /> : 'Sign in'}
+      </button>
+      {hint && !open && at &&
+        createPortal(
+          <div className="signin-hint" role="status" style={{ top: at.top, right: at.right }}>
+            <p>Sign in to save your notes across devices.</p>
+            <div className="signin-hint-row">
+              <button className="ink" onClick={signIn}>
+                Sign in
+              </button>
+              <button className="text-btn" onClick={dismiss}>
+                Not now
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
+  )
+}
+
+/** The sign-in pop-up. It closes by itself once the person is signed in. */
+export function SignInDialogHost() {
+  const open = useSignIn((s) => s.open)
+  const user = useSync((s) => s.user)
+  useEffect(() => {
+    if (user && open) useSignIn.getState().hide()
+  }, [user, open])
+  if (!SYNC_CONFIGURED || !open || user) return null
+  const close = () => useSignIn.getState().hide()
+  return createPortal(
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === 'Escape' && close()}>
+      <div className="dialog signin-dialog" role="dialog" aria-modal="true" aria-labelledby="signin-title">
+        <button className="tb signin-close" aria-label="Close" onClick={close}>
+          <X size={18} aria-hidden />
+        </button>
+        <h2 id="signin-title">Sign in to NoteDown</h2>
+        <p className="muted">Save your notes across devices. Without signing in, they stay in this browser only.</p>
+        <SignInForm focus />
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 /** The signed-in person's circle at the top right: who is signed in, how sync stands, and the way out. */
-export function ProfileButton({ className = '' }: { className?: string }) {
+export function ProfileButton({ className = '', compact = false }: { className?: string; compact?: boolean }) {
   const { user, status, lastSync } = useSync()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
-  if (!SYNC_CONFIGURED || !user) return null
+  const ready = useSync((s) => s.ready)
+  if (!SYNC_CONFIGURED || !ready) return null
+  if (!user) return <SignInButton compact={compact} />
   const state = status === 'syncing' ? 'Syncing now' : status === 'offline' ? 'Offline' : status === 'error' ? 'The last sync did not finish' : lastSync ? `Synced ${clock(lastSync)}` : 'Not synced yet'
   return (
     <>
@@ -63,9 +154,9 @@ function plain(message: string): string {
   return message
 }
 
-/** Settings: sign in to keep notes on every device. Not shown in a copy of NoteDown without a sync server. */
-export function SyncSettings() {
-  const { ready, user, status, error, lastSync, waiting, linkProblem } = useSync()
+/** The sign-in form: email and password, or an emailed link. Used in Settings and in the sign-in pop-up. */
+export function SignInForm({ focus = false }: { focus?: boolean }) {
+  const linkProblem = useSync((s) => s.linkProblem)
   const [email, setEmail] = useState('')
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [code, setCode] = useState('')
@@ -75,7 +166,6 @@ export function SyncSettings() {
   const [notice, setNotice] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
-  if (!SYNC_CONFIGURED) return null
   const shown = problem ?? linkProblem
 
   const send = async () => {
@@ -116,40 +206,8 @@ export function SyncSettings() {
     if (!result.error) setPassword('')
   }
 
-  return (
-    <>
-      <h2>Sync</h2>
-      {!ready ? (
-        <p className="muted">Checking your sign-in.</p>
-      ) : user ? (
-        <>
-          <p className="muted" role="status">
-            Signed in as {user.email}.{' '}
-            {status === 'syncing'
-              ? 'Syncing now.'
-              : status === 'offline'
-                ? `You are offline. ${waiting ? `${waiting} change${waiting === 1 ? '' : 's'} will sync when you are back.` : 'Changes will sync when you are back.'}`
-                : status === 'error'
-                  ? 'The last sync did not finish.'
-                  : lastSync
-                    ? `Synced ${clock(lastSync)}.`
-                    : 'Not synced yet.'}
-          </p>
-          {status === 'error' && error && <p className="note sync-problem">{error}</p>}
-          <div className="backup-row">
-            <button className="ghost" disabled={status === 'syncing'} onClick={() => void syncNow()}>
-              <RefreshCw size={16} aria-hidden />
-              Sync now
-            </button>
-            <button
-              className="ghost"
-              onClick={askSignOut}
-            >
-              Sign out
-            </button>
-          </div>
-        </>
-      ) : sentTo ? (
+
+  return sentTo ? (
         <>
           <p className="muted" role="status">
             We emailed a sign-in link to {sentTo}. Open the link in this browser and you are signed in; this page updates by itself.
@@ -201,9 +259,6 @@ export function SyncSettings() {
         </>
       ) : (
         <>
-          <p className="muted">
-            Sign in to keep your notes on all your devices. Signed out, they stay in this browser only.
-          </p>
           <form
             className="sync-form"
             onSubmit={(e) => {
@@ -216,6 +271,7 @@ export function SyncSettings() {
               type="email"
               autoComplete="username"
               aria-label="Email address"
+              autoFocus={focus}
               placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -245,6 +301,51 @@ export function SyncSettings() {
           </p>
           {notice && <p className="note" role="status">{notice}</p>}
           {shown && <p className="note sync-problem" role="alert">{shown}</p>}
+        </>
+  )
+}
+
+/** Settings: sign in to keep notes on every device. Not shown in a copy of NoteDown without a sync server. */
+export function SyncSettings() {
+  const { ready, user, status, error, lastSync, waiting } = useSync()
+  if (!SYNC_CONFIGURED) return null
+  return (
+    <>
+      <h2>Sync</h2>
+      {!ready ? (
+        <p className="muted">Checking your sign-in.</p>
+      ) : user ? (
+        <>
+          <p className="muted" role="status">
+            Signed in as {user.email}.{' '}
+            {status === 'syncing'
+              ? 'Syncing now.'
+              : status === 'offline'
+                ? `You are offline. ${waiting ? `${waiting} change${waiting === 1 ? '' : 's'} will sync when you are back.` : 'Changes will sync when you are back.'}`
+                : status === 'error'
+                  ? 'The last sync did not finish.'
+                  : lastSync
+                    ? `Synced ${clock(lastSync)}.`
+                    : 'Not synced yet.'}
+          </p>
+          {status === 'error' && error && <p className="note sync-problem">{error}</p>}
+          <div className="backup-row">
+            <button className="ghost" disabled={status === 'syncing'} onClick={() => void syncNow()}>
+              <RefreshCw size={16} aria-hidden />
+              Sync now
+            </button>
+            <button
+              className="ghost"
+              onClick={askSignOut}
+            >
+              Sign out
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="muted">Sign in to keep your notes on all your devices. Signed out, they stay in this browser only.</p>
+          <SignInForm />
         </>
       )}
     </>

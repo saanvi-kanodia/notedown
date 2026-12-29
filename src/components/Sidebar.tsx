@@ -2,6 +2,7 @@ import { ChevronRight, Cloud, CloudOff, Columns2, FileText, GripHorizontal, Hous
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { SYNC_CONFIGURED, useSync } from '../sync/engine'
+import { useSignIn } from './SyncSettings'
 import { moveToTrash, newChild, newNotebook } from '../actions'
 import { canHold, moveNode, renameNode, type TreeNode } from '../db'
 import type { Tree } from '../data'
@@ -420,7 +421,20 @@ function SyncLink({ rail = false, onNavigate }: { rail?: boolean; onNavigate?: (
   const label = !user ? 'Sign in to sync' : status === 'syncing' ? 'Syncing' : status === 'offline' ? 'Offline' : status === 'error' ? 'Sync problem' : 'Synced'
   const Icon = !user || status === 'offline' || status === 'error' ? CloudOff : Cloud
   return (
-    <a className="nav-link sync-link" href="#/settings" aria-label={rail ? label : undefined} title={rail ? label : undefined} onClick={onNavigate}>
+    <a
+      className="nav-link sync-link"
+      href="#/settings"
+      aria-label={rail ? label : undefined}
+      title={rail ? label : undefined}
+      onClick={(e) => {
+        onNavigate?.()
+        // Signed out, the link opens the sign-in pop-up instead of Settings.
+        if (!user) {
+          e.preventDefault()
+          useSignIn.getState().show()
+        }
+      }}
+    >
       <Icon size={16} aria-hidden />
       {!rail && label}
     </a>
