@@ -9,7 +9,7 @@ import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, Extension, useEditor, useEditorState, type Editor as TEditor, type JSONContent } from '@tiptap/react'
 import { StarterKit } from '@tiptap/starter-kit'
 import {
-  AlignCenter, AlignLeft, AlignRight, ChevronDown, Highlighter, ImageIcon, Link2, List, ListChecks, ListOrdered, Minus, PenLine, Plus, Redo2, Table, Undo2, StickyNote,
+  AlignCenter, AlignLeft, AlignRight, ChevronDown, Code2, Highlighter, ImageIcon, Link2, List, ListChecks, ListOrdered, Minus, PenLine, Plus, Redo2, Table, Undo2, StickyNote,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useUI } from '../store'
@@ -407,6 +407,21 @@ function lastHighlight() {
   return highlightColors.find((h) => h.value === v) ?? highlightColors[0]
 }
 
+/** Turns the line into a code block and back. Several selected lines become one block, not one each. */
+function toggleCode(editor: TEditor) {
+  const { doc, selection } = editor.state
+  const blocks: { text: string; plain: boolean; from: number; to: number }[] = []
+  doc.forEach((node, pos) => {
+    const to = pos + node.nodeSize
+    if (to > selection.from && pos < selection.to) blocks.push({ text: node.textBetween(0, node.content.size, '', '\n'), plain: node.type.name === 'paragraph', from: pos, to })
+  })
+  while (blocks.length > 1 && blocks.at(-1)!.plain && !blocks.at(-1)!.text) blocks.pop()
+  const text = blocks.map((b) => b.text).join('\n')
+  const c = editor.chain().focus()
+  if (blocks.length < 2 || !text || !blocks.every((b) => b.plain)) c.toggleCodeBlock().run()
+  else c.insertContentAt({ from: blocks[0].from, to: blocks.at(-1)!.to }, { type: 'codeBlock', content: [{ type: 'text', text }] }).run()
+}
+
 /** Drawing starts with the pen, even if Select was the last tool. */
 function startInk(pageId: string) {
   const pen = usePen.getState()
@@ -430,6 +445,7 @@ function Toolbar({ editor, pageId }: { editor: TEditor; pageId: string }) {
       bullet: e.isActive('bulletList'),
       ordered: e.isActive('orderedList'),
       task: e.isActive('taskList'),
+      code: e.isActive('codeBlock'),
       align: e.isActive({ textAlign: 'center' }) ? 'center' : e.isActive({ textAlign: 'right' }) ? 'right' : 'left',
       color: (e.getAttributes('textStyle').color as string | undefined) ?? null,
       fontFamily: (e.getAttributes('textStyle').fontFamily as string | undefined) ?? null,
@@ -678,6 +694,9 @@ function Toolbar({ editor, pageId }: { editor: TEditor; pageId: string }) {
         }
       >
         <Table size={16} aria-hidden />
+      </button>
+      <button className="tb" aria-label="Code block" title="Code block" aria-pressed={s.code} onClick={() => toggleCode(editor)}>
+        <Code2 size={16} aria-hidden />
       </button>
       {menu && <Menu anchor={menu.at} items={menu.items} onClose={() => setMenu(null)} />}
     </div>

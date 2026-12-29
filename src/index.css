@@ -784,9 +784,9 @@ svg.lucide { flex: none; }
   width: calc(100% - 40px); max-width: 940px; padding: 3px;
   border: 1px solid var(--toolbar-line); border-radius: 10px; background: var(--toolbar-bg);
 }
-.toolbar .sep { width: 1px; height: 18px; margin: 0 3px; background: var(--line-strong); }
-.sticky-head > .toolbar .tb:not(.sm) { min-width: 30px; }
-.toolbar .block-select { min-width: 112px; justify-content: space-between; padding: 0 6px 0 8px; }
+.toolbar .sep { width: 1px; height: 18px; margin: 0 1px; background: var(--line-strong); }
+.sticky-head > .toolbar .tb:not(.sm) { min-width: 28px; padding-inline: 5px; }
+.toolbar .block-select { min-width: 104px; justify-content: space-between; padding: 0 6px 0 8px; }
 .toolbar .font-select { min-width: 92px; max-width: 128px; }
 .toolbar .font-select > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .toolbar .size-ctl { display: inline-flex; align-items: center; }
