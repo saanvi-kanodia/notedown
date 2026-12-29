@@ -1,6 +1,6 @@
 # NoteDown
 
-A personal notes app that runs in the browser. Pages in notebooks and sections, a block editor, handwriting and drawing on the page, sticky notes, quick notes in a board, split view, search, and themes with photo backgrounds.
+A personal notes app that runs in the browser. Pages in notebooks and sections, a block editor, handwriting and drawing on the page, sticky notes, speech to text, quick notes in a board, split view, search, and themes with photo backgrounds.
 
 Live: https://notedown-alpha.vercel.app
 
@@ -20,6 +20,8 @@ Live: https://notedown-alpha.vercel.app
 ## Your notes stay on your device
 
 There is no account and no server. Everything you write is kept in your browser (IndexedDB). Each browser and each web address has its own notes; to move them, use **Settings → Backup → Export** and **Import** on the other one.
+
+Speech to text is the one exception: it uses the browser's own speech recognition, and Chrome and Edge send the audio to their speech service while the microphone is on. Nothing is sent unless you press the microphone button.
 
 ## Run it locally
 

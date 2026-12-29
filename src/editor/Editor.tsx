@@ -9,7 +9,7 @@ import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, Extension, useEditor, useEditorState, type Editor as TEditor, type JSONContent } from '@tiptap/react'
 import { StarterKit } from '@tiptap/starter-kit'
 import {
-  AlignCenter, AlignLeft, AlignRight, ChevronDown, Highlighter, ImageIcon, Link2, List, ListChecks, ListOrdered, Minus, PenLine, Plus, Redo2, Table, Undo2, StickyNote,
+  AlignCenter, AlignLeft, AlignRight, ChevronDown, Highlighter, ImageIcon, Link2, List, ListChecks, ListOrdered, Mic, Minus, PenLine, Plus, Redo2, Table, Undo2, StickyNote,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useUI } from '../store'
@@ -19,6 +19,7 @@ import { Drawing, usePen } from './drawing'
 import { FindBar, FindReplace, useFind } from './find'
 import { InkTools, PageInkLayer, useInkMode, usePageInk } from './pageink'
 import { CodeBlock } from './codeblock'
+import { DictateBar, stopDictation, toggleDictation, useDictate } from './dictate'
 import { PageImage } from './image'
 import { LinkOpen } from './linkopen'
 import { addSticky, StickyLayer } from './stickies'
@@ -194,6 +195,11 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
     if (editor.isEditable !== want) editor.setEditable(want)
   }, [editor, mobile, editing])
 
+  // Speech to text stops when you start drawing or finish editing on a phone.
+  useEffect(() => {
+    if ((inking || (mobile && !editing)) && useDictate.getState().page === pageId) stopDictation()
+  }, [inking, mobile, editing, pageId])
+
   // Close mobile sheets when leaving edit mode or entering ink mode.
   const activeSheet = mobile && editing && !inking ? sheet : null
 
@@ -275,6 +281,7 @@ export function PageEditor({ pageId, content, onSave, onState, editorRef, title,
           </>
         )}
         {!inking && <FindBar editor={editor} pageId={pageId} />}
+        {!inking && <DictateBar pageId={pageId} />}
       </div>
       <div className={`doc${mobile && editing && !inking ? ' m-editing-pad' : ''}`} ref={docRef}>
         {title}
@@ -375,6 +382,7 @@ function startInk(pageId: string) {
 
 function Toolbar({ editor, pageId }: { editor: TEditor; pageId: string }) {
   const [hl, setHl] = useState(lastHighlight)
+  const dictating = useDictate((d) => d.page === pageId)
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -615,6 +623,15 @@ function Toolbar({ editor, pageId }: { editor: TEditor; pageId: string }) {
       </button>
       <button className="tb" aria-label="Sticky note" title="Sticky note" onClick={() => addSticky(pageId)}>
         <StickyNote size={16} aria-hidden />
+      </button>
+      <button
+        className={`tb${dictating ? ' dictating' : ''}`}
+        aria-label="Speech to text"
+        title={dictating ? 'Stop listening' : 'Speech to text'}
+        aria-pressed={dictating}
+        onClick={() => toggleDictation(editor, pageId)}
+      >
+        <Mic size={16} aria-hidden />
       </button>
       <button
         className="tb"

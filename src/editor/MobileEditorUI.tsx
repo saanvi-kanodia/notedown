@@ -17,6 +17,7 @@ import {
   ListOrdered,
   Minus,
   MoreVertical,
+  Mic,
   PenLine,
   Plus,
   Redo2,
@@ -34,6 +35,7 @@ import { usePen } from './drawing'
 import { useInkMode } from './pageink'
 import { pickImage } from './slash'
 import { addSticky } from './stickies'
+import { toggleDictation } from './dictate'
 
 export type MobileSheet = null | 'format' | 'insert'
 export type ColorTab = null | 'text' | 'highlight'
@@ -609,6 +611,7 @@ export function MobileInsertSheet({
     { label: 'Image', icon: <ImageIcon size={18} aria-hidden />, onClick: () => run(() => pickImage(editor)) },
     { label: 'Draw on page', icon: <PenLine size={18} aria-hidden />, onClick: () => run(() => startInk(pageId)) },
     { label: 'Sticky note', icon: <StickyNote size={18} aria-hidden />, onClick: () => run(() => addSticky(pageId)) },
+    { label: 'Speech to text', icon: <Mic size={18} aria-hidden />, onClick: () => run(() => toggleDictation(editor, pageId)) },
     { label: 'Drawing box', icon: <SquarePen size={18} aria-hidden />, onClick: () => run(() => c().insertDrawing().run()) },
     {
       label: s.inTable ? 'Add table row' : 'Table (3 × 3)',

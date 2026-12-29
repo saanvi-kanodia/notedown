@@ -1,0 +1,240 @@
+import type { Editor } from '@tiptap/core'
+import { NodeSelection, TextSelection } from '@tiptap/pm/state'
+import { Mic } from 'lucide-react'
+import { create } from 'zustand'
+import { useUI } from '../store'
+
+// Speech to text uses the browser's own speech recognition, so there is nothing to download or set up.
+// Words are typed where the cursor is as each phrase is finished; the phrase still being heard shows in the bar.
+
+const LANG_KEY = 'nd-dictate-lang'
+
+/** '' follows the browser's language. */
+export const DICTATE_LANGS: { code: string; label: string }[] = [
+  { code: '', label: 'Browser language' },
+  { code: 'en-IN', label: 'English (India)' },
+  { code: 'en-US', label: 'English (US)' },
+  { code: 'en-GB', label: 'English (UK)' },
+  { code: 'hi-IN', label: 'Hindi' },
+  { code: 'bn-IN', label: 'Bengali' },
+  { code: 'gu-IN', label: 'Gujarati' },
+  { code: 'mr-IN', label: 'Marathi' },
+  { code: 'ta-IN', label: 'Tamil' },
+  { code: 'te-IN', label: 'Telugu' },
+  { code: 'es-ES', label: 'Spanish' },
+  { code: 'fr-FR', label: 'French' },
+  { code: 'de-DE', label: 'German' },
+  { code: 'pt-BR', label: 'Portuguese' },
+  { code: 'ar-SA', label: 'Arabic' },
+  { code: 'ja-JP', label: 'Japanese' },
+  { code: 'cmn-Hans-CN', label: 'Chinese (Mandarin)' },
+]
+
+interface DictateState {
+  /** The page being dictated into, if any. */
+  page: string | null
+  /** The phrase still being heard. */
+  interim: string
+  lang: string
+}
+
+function savedLang(): string {
+  try {
+    const v = localStorage.getItem(LANG_KEY) ?? ''
+    return DICTATE_LANGS.some((l) => l.code === v) ? v : ''
+  } catch {
+    return ''
+  }
+}
+
+export const useDictate = create<DictateState>(() => ({ page: null, interim: '', lang: savedLang() }))
+
+// The parts of the Web Speech API this file uses; TypeScript's DOM types do not include them everywhere.
+interface SpeechResult {
+  isFinal: boolean
+  0: { transcript: string }
+}
+interface Recognition {
+  continuous: boolean
+  interimResults: boolean
+  lang: string
+  onresult: ((e: { resultIndex: number; results: ArrayLike<SpeechResult> }) => void) | null
+  onerror: ((e: { error: string }) => void) | null
+  onend: (() => void) | null
+  start(): void
+  stop(): void
+  abort(): void
+}
+type RecognitionCtor = new () => Recognition
+
+function recognitionCtor(): RecognitionCtor | null {
+  const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor }
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
+}
+
+const ERRORS: Record<string, string> = {
+  'not-allowed': 'Microphone access is blocked. Allow the microphone for this site in your browser, then try again.',
+  'service-not-allowed': 'Speech to text is turned off in this browser.',
+  'audio-capture': 'No microphone was found.',
+  network: 'Speech to text needs an internet connection.',
+  'language-not-supported': 'This browser cannot listen in that language. Pick another one.',
+}
+
+let rec: Recognition | null = null
+let target: Editor | null = null
+let quickEnds = 0
+let startedAt = 0
+
+function say(text: string) {
+  useUI.getState().showToast({ text })
+}
+
+/** Types a finished phrase at the cursor, with the spacing and capital a typist would give it. */
+function typePhrase(editor: Editor, raw: string) {
+  let text = raw.replace(/\s+/g, ' ').trim()
+  if (!text || editor.isDestroyed || !editor.isEditable) return
+  const { state, view } = editor
+  let tr = state.tr
+  // With an image or another whole block selected, type after it instead of over it.
+  if (state.selection instanceof NodeSelection) tr = tr.setSelection(TextSelection.near(state.selection.$to))
+  const $from = tr.selection.$from
+  const before = $from.parent.isTextblock ? $from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc') : ''
+  const inCode = $from.parent.type.spec.code
+  if (!inCode && (!before.trim() || /[.!?।]\s*$/.test(before))) text = text.charAt(0).toLocaleUpperCase() + text.slice(1)
+  if (before && !/\s$/.test(before) && !/^[,.;:!?।)\]]/.test(text)) text = ' ' + text
+  view.dispatch(tr.insertText(text).scrollIntoView())
+}
+
+function listen(editor: Editor, pageId: string) {
+  const Ctor = recognitionCtor()
+  if (!Ctor) return
+  const r = new Ctor()
+  rec = r
+  target = editor
+  r.continuous = true
+  r.interimResults = true
+  r.lang = useDictate.getState().lang || navigator.language || 'en-US'
+  r.onresult = (e) => {
+    if (rec !== r) return
+    let interim = ''
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const res = e.results[i]
+      if (res.isFinal) typePhrase(editor, res[0].transcript)
+      else interim += res[0].transcript
+    }
+    useDictate.setState({ interim: interim.trim() })
+  }
+  r.onerror = (e) => {
+    if (rec !== r) return
+    // Silence and our own restarts are not failures.
+    if (e.error === 'no-speech' || e.error === 'aborted') return
+    say(ERRORS[e.error] ?? 'Speech to text stopped unexpectedly.')
+    stopDictation()
+  }
+  r.onend = () => {
+    if (rec !== r) return
+    // The browser ends a session after a pause; carry on listening until told to stop.
+    quickEnds = Date.now() - startedAt < 1000 ? quickEnds + 1 : 0
+    if (quickEnds >= 3 || editor.isDestroyed) {
+      if (quickEnds >= 3) say('Speech to text could not keep listening.')
+      stopDictation()
+      return
+    }
+    useDictate.setState({ interim: '' })
+    begin(r)
+  }
+  useDictate.setState({ page: pageId, interim: '' })
+  begin(r)
+}
+
+function begin(r: Recognition) {
+  startedAt = Date.now()
+  try {
+    r.start()
+  } catch {
+    say('Speech to text could not start.')
+    stopDictation()
+  }
+}
+
+const onDestroy = () => stopDictation()
+
+export function stopDictation() {
+  const r = rec
+  rec = null
+  quickEnds = 0
+  target?.off('destroy', onDestroy)
+  target = null
+  if (r) {
+    r.onresult = r.onerror = r.onend = null
+    try {
+      r.stop()
+    } catch {
+      // Already stopped.
+    }
+  }
+  if (useDictate.getState().page) useDictate.setState({ page: null, interim: '' })
+}
+
+export function startDictation(editor: Editor, pageId: string) {
+  if (!recognitionCtor()) {
+    say('Speech to text is not available in this browser. Try Chrome, Edge or Safari.')
+    return
+  }
+  stopDictation()
+  quickEnds = 0
+  editor.on('destroy', onDestroy)
+  if (!editor.isFocused) editor.commands.focus()
+  listen(editor, pageId)
+}
+
+export function toggleDictation(editor: Editor, pageId: string) {
+  if (useDictate.getState().page === pageId) stopDictation()
+  else startDictation(editor, pageId)
+}
+
+function setLang(code: string) {
+  try {
+    localStorage.setItem(LANG_KEY, code)
+  } catch {
+    // Private windows may refuse; the choice still holds until the tab closes.
+  }
+  useDictate.setState({ lang: code })
+  // A session listens in one language, so start a new one.
+  const editor = target
+  const page = useDictate.getState().page
+  if (editor && page) {
+    stopDictation()
+    quickEnds = 0
+    editor.on('destroy', onDestroy)
+    listen(editor, page)
+  }
+}
+
+/** Shown under the toolbar while a page is being dictated into. */
+export function DictateBar({ pageId }: { pageId: string }) {
+  const on = useDictate((s) => s.page === pageId)
+  const interim = useDictate((s) => s.interim)
+  const lang = useDictate((s) => s.lang)
+  if (!on) return null
+  return (
+    <div className="find-wrap">
+      <div className="dictate-bar" role="group" aria-label="Speech to text">
+        <Mic className="dictate-mic" size={16} aria-hidden />
+        <span className={`dictate-heard${interim ? '' : ' idle'}`} aria-live="off">
+          <bdi>{interim || 'Listening. Start speaking.'}</bdi>
+        </span>
+        <select className="dictate-lang" aria-label="Language to listen for" value={lang} onChange={(e) => setLang(e.target.value)}>
+          {DICTATE_LANGS.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+        <button className="tb find-act" onClick={stopDictation}>
+          Stop
+        </button>
+      </div>
+    </div>
+  )
+}

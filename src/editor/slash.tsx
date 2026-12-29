@@ -2,13 +2,14 @@ import { Extension, type Editor, type Range } from '@tiptap/core'
 import { ReactRenderer } from '@tiptap/react'
 import Suggestion, { type SuggestionProps } from '@tiptap/suggestion'
 import {
-  ChevronRight, Code2, FileText, Heading1, Heading2, Heading3, ImageIcon, Info, List, ListChecks, ListOrdered, Minus, PenLine, Quote, SquarePen, StickyNote, Table, Type,
+  ChevronRight, Code2, FileText, Heading1, Heading2, Heading3, ImageIcon, Info, List, ListChecks, ListOrdered, Mic, Minus, PenLine, Quote, SquarePen, StickyNote, Table, Type,
 } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createNode } from '../db'
 import { imageToDataUrl } from './nodes'
 import { useInkMode } from './pageink'
 import { addSticky } from './stickies'
+import { startDictation } from './dictate'
 import { usePen } from './drawing'
 
 export interface SlashItem {
@@ -59,6 +60,7 @@ export function slashItems(pageId: string): SlashItem[] {
       },
     },
     { title: 'Sticky note', keywords: 'sticky post-it postit note memo', icon: <StickyNote size={16} />, run: (e, r) => { del(e, r).run(); addSticky(pageId) } },
+    { title: 'Speech to text', keywords: 'speech voice dictate dictation microphone mic speak talk transcribe', icon: <Mic size={16} />, run: (e, r) => { del(e, r).run(); startDictation(e, pageId) } },
     { title: 'Drawing box', keywords: 'drawing box draw sketch canvas doodle', icon: <SquarePen size={16} />, run: (e, r) => del(e, r).insertDrawing().run() },
     {
       title: 'Image',
