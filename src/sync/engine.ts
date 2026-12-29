@@ -349,6 +349,13 @@ export async function createAccount(email: string, password: string): Promise<{ 
   return { confirm: !data.session }
 }
 
+/** Sets or changes the signed-in person's password. The account and its notes stay the same. */
+export async function setAccountPassword(password: string): Promise<string | null> {
+  const sb = await client()
+  const { error } = await sb.auth.updateUser({ password })
+  return error ? error.message : null
+}
+
 /** Stops syncing in this browser. The notes stay here. */
 export async function signOut() {
   const sb = await client()

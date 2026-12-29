@@ -4,7 +4,7 @@ import { newNotebook, newPage } from './actions'
 import { BoardView, composeNote, NoteDialogHost } from './components/Board'
 import { ConfirmHost, Menu, ToastHost } from './components/Popups'
 import { Palette } from './components/Palette'
-import { ProfileButton, SignInDialogHost } from './components/SyncSettings'
+import { PasswordDialogHost, ProfileButton, SignInDialogHost } from './components/SyncSettings'
 import { PageView } from './components/PageView'
 import { MobileDrawer, Rail, Sidebar } from './components/Sidebar'
 import { HomeView, SettingsView, TrashView } from './components/Views'
@@ -249,6 +249,7 @@ export default function App() {
       <Palette tree={tree} />
       <NoteDialogHost />
       <SignInDialogHost />
+      <PasswordDialogHost />
       <ConfirmHost />
       <ToastHost />
     </div>

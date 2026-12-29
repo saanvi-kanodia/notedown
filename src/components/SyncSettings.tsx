@@ -1,10 +1,10 @@
-import { LogOut, RefreshCw, Settings, UserRound, X } from 'lucide-react'
+import { KeyRound, LogOut, RefreshCw, Settings, UserRound, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
 import { go, useUI } from '../store'
 import { Menu } from './Popups'
-import { createAccount, hadAccount, sendSignInCode, signInWithPassword, signOut, SYNC_CONFIGURED, syncNow, useSync, verifySignInCode } from '../sync/engine'
+import { createAccount, hadAccount, sendSignInCode, setAccountPassword, signInWithPassword, signOut, SYNC_CONFIGURED, syncNow, useSync, verifySignInCode } from '../sync/engine'
 
 const clock = (t: number) => new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 
@@ -114,6 +114,66 @@ export function SignInDialogHost() {
   )
 }
 
+const usePasswordDialog = create<{ open: boolean }>(() => ({ open: false }))
+
+/** Sets a password for the signed-in account, or replaces the one it has. */
+export function PasswordDialogHost() {
+  const open = usePasswordDialog((s) => s.open)
+  const user = useSync((s) => s.user)
+  // Mounted afresh each time it opens, so nothing typed before is kept.
+  return open && user ? <PasswordDialog email={user.email} /> : null
+}
+
+function PasswordDialog({ email }: { email: string }) {
+  const [password, setPassword] = useState('')
+  const [again, setAgain] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const close = () => usePasswordDialog.setState({ open: false })
+  const save = async () => {
+    if (password.length < 8) return setProblem('Choose a password of at least 8 characters.')
+    if (password !== again) return setProblem('The two passwords do not match.')
+    setBusy(true)
+    let failed: string | null
+    try {
+      failed = await setAccountPassword(password)
+    } catch (e) {
+      failed = (e as Error).message
+    }
+    setBusy(false)
+    if (failed) return setProblem(plain(failed))
+    close()
+    useUI.getState().showToast({ text: 'Password saved. Use it with your email to sign in on other devices.' })
+  }
+  return createPortal(
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === 'Escape' && close()}>
+      <div className="dialog signin-dialog" role="dialog" aria-modal="true" aria-labelledby="password-title">
+        <button className="tb signin-close" aria-label="Close" onClick={close}>
+          <X size={18} aria-hidden />
+        </button>
+        <h2 id="password-title">Set a password</h2>
+        <p className="muted">For {email}. If the account already has a password, this replaces it. Your notes are not affected.</p>
+        <form
+          className="sync-form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void save()
+          }}
+        >
+          <input type="email" autoComplete="username" value={email} readOnly hidden />
+          <input className="sync-input" type="password" autoComplete="new-password" aria-label="New password" placeholder="New password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus required />
+          <input className="sync-input" type="password" autoComplete="new-password" aria-label="Repeat new password" placeholder="Repeat it" value={again} onChange={(e) => setAgain(e.target.value)} required />
+          <button className="ink" type="submit" disabled={busy || !password || !again}>
+            Save password
+          </button>
+        </form>
+        {problem && <p className="note sync-problem" role="alert">{problem}</p>}
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 /** The signed-in person's circle at the top right: who is signed in, how sync stands, and the way out. */
 export function ProfileButton({ className = '', compact = false }: { className?: string; compact?: boolean }) {
   const { user, status, lastSync } = useSync()
@@ -142,6 +202,7 @@ export function ProfileButton({ className = '', compact = false }: { className?:
             { heading: user.email },
             { heading: state },
             { label: 'Sync now', icon: <RefreshCw size={15} aria-hidden />, run: () => void syncNow() },
+            { label: 'Set a password', icon: <KeyRound size={15} aria-hidden />, run: () => usePasswordDialog.setState({ open: true }) },
             { label: 'Sync settings', icon: <Settings size={15} aria-hidden />, run: () => go('/settings') },
             'sep',
             { label: 'Sign out', icon: <LogOut size={15} aria-hidden />, run: askSignOut },
@@ -162,6 +223,8 @@ function plain(message: string, creating = false): string {
   if (/invalid login credentials/i.test(message)) return 'That email and password do not match. If you are new here, choose Sign up.'
   if (/already registered|already been registered|user already exists/i.test(message)) return 'There is already an account for that email. Choose Sign in instead.'
   if (/email not confirmed/i.test(message)) return 'This account is waiting for its confirmation email. Open the link in that email, then sign in.'
+  if (/different from the old/i.test(message)) return 'That is already your password. Choose a different one.'
+  if (/reauthenticat|session.*(missing|expired)/i.test(message)) return 'For safety, sign out and sign in again, then set the password.'
   if (/password/i.test(message) && /least|short|weak|characters/i.test(message)) return 'Choose a longer password: at least 8 characters.'
   if (/invalid.*email|email.*invalid/i.test(message)) return 'That email address does not look right.'
   if (/failed to fetch|networkerror|load failed/i.test(message)) return 'Could not reach the sync server. Check your connection and try again.'
@@ -367,6 +430,9 @@ export function SyncSettings() {
               onClick={askSignOut}
             >
               Sign out
+            </button>
+            <button className="ghost" onClick={() => usePasswordDialog.setState({ open: true })}>
+              Set a password
             </button>
           </div>
         </>
