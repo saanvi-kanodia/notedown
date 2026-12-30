@@ -29,6 +29,14 @@ export function useRoute(): Route {
 }
 
 const mobileQuery = () => window.matchMedia('(max-width: 860px)')
+// Paper is narrow too, but printing must not turn the app into its phone layout.
+let held: boolean | null = null
+window.addEventListener('beforeprint', () => (held ??= mobileQuery().matches))
+window.addEventListener('afterprint', () => (held = null))
+/** Keeps the layout as it is while a page is made ready for print. */
+export const holdLayout = (on: boolean) => {
+  held = on ? mobileQuery().matches : null
+}
 function subscribeMobile(cb: () => void) {
   const mq = mobileQuery()
   mq.addEventListener('change', cb)
@@ -39,7 +47,7 @@ function subscribeMobile(cb: () => void) {
 export function useIsMobile(): boolean {
   return useSyncExternalStore(
     subscribeMobile,
-    () => mobileQuery().matches,
+    () => held ?? mobileQuery().matches,
     () => false,
   )
 }

@@ -101,6 +101,13 @@ export function StrokePath({ s, live, i }: { s: Stroke; live?: boolean; i?: numb
   )
 }
 
+/** Strokes as an SVG picture in the light theme's colours, for documents. */
+export function strokesToSvg(strokes: Stroke[], box: { x: number; y: number; w: number; h: number }, scale: number) {
+  const hex: Record<Ink, string> = { ink: '#37352f', red: '#d44c47', orange: '#d9730d', green: '#448361', blue: '#2383e2', purple: '#9065b0' }
+  const paths = strokes.map((s) => `<path d="${pathOf(outline(s))}" fill="${hex[s.color] ?? hex.ink}" fill-opacity="${s.tool === 'marker' ? 0.38 : 1}"/>`).join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${box.w * scale}" height="${box.h * scale}" viewBox="${box.x} ${box.y} ${box.w} ${box.h}">${paths}</svg>`
+}
+
 /** True when the eraser at (x, y) touches the stroke. */
 export function hits(s: Stroke, x: number, y: number, r: number) {
   const reach = r + s.size / 2

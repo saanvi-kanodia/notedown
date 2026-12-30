@@ -1795,3 +1795,35 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 /* Small page chrome on clear glass: one step darker than the usual grey. */
 :root[data-theme='forest'] .sheet :is(.page-top, .page-foot), :root[data-theme='mountain'] .sheet :is(.page-top, .page-foot) { color: var(--ink-soft); }
 :root[data-theme='forest'] .crumbs a, :root[data-theme='mountain'] .crumbs a { color: var(--ink-soft); }
+
+/* ---------- On paper ---------- */
+/* Printing, and saving as PDF, shows the page alone: the writing, its pictures, ink and sticky notes. */
+@page { size: A4; margin: 16mm 14mm; }
+@media print {
+  html, body { background: var(--bg); }
+  .app { display: block; height: auto; min-height: 0; overflow: visible; }
+  .col, .main { display: block; padding: 0; }
+  .backdrop, .side, .rail, .bar, .m-bar, .view-ctl, .mini-pill, .m-fab, .drawer-wrap, .toast, .menu, .overlay, .link-bar, .signin-hint, .m-fmt-bar, .m-sheet-wrap, .slash,
+  .sticky-head, .page-foot, .dictate-dock, .link-card-tools, .code-lang, .pimg-bar, .pimg-handle, .pimg-turn, .dw-tools, .dw-resize, .sticky-size, .sticky-colors, .sticky-x, .column-resize-handle { display: none !important; }
+  html[data-printing] .sheet:not([data-printing]) { display: none; }
+  .sheet { --zoom: 1 !important; display: block; position: relative; width: auto; overflow: visible; border: 0; border-radius: 0; background: none !important; backdrop-filter: none; box-shadow: none; }
+  .sheet::before { display: none; }
+  /* The same column width as on screen, so lines break in the same places and ink still points at the right words. */
+  .sheet > .doc { width: auto; max-width: 680px; padding: 0; }
+  html[data-printing='wide'] .title-input { font-size: var(--print-title); }
+  /* Ink and sticky notes are placed from the page's middle and the top of the writing. */
+  .sheet > :is(.page-ink, .sticky-layer) { top: var(--print-top, 0px) !important; left: 50%; margin: 0; transform: translateX(-50%); }
+  .sticky { box-shadow: none; border: 1px solid var(--line-strong); }
+  .ProseMirror { min-height: 0; }
+  .ProseMirror .is-empty::before { content: none !important; }
+  .ProseMirror-selectednode, .pimg.selected .pimg-frame, .link-card-wrap .link-card { outline: 0 !important; }
+  .ProseMirror :is(pre, .code-wrap, .callout, blockquote, .pimg, .link-card-wrap, tr, li > p, .drawing), .sticky { break-inside: avoid; }
+  .ProseMirror :is(h1, h2, h3) { break-after: avoid; }
+  .ProseMirror p { orphans: 2; widows: 2; }
+  .ProseMirror pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ProseMirror .tableWrapper { overflow: visible; }
+  /* Nobody can open a toggle on paper. */
+  .ProseMirror [data-type='details'] [data-type='detailsContent'] { display: block !important; }
+  .ProseMirror [data-type='details'] > button::before { transform: none !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

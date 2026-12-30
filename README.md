@@ -25,6 +25,8 @@ There are two exceptions. Speech to text uses the browser's own speech recogniti
 
 Link previews are the second: when you press **Show preview** on a link, that link's address is sent to the site's own server, which reads the linked page's title, description and picture address. The server keeps nothing. The card then loads its picture from the linked site each time the page is shown.
 
+A page's **More** menu saves it as a PDF or a Word document, and **New → Import Word file** turns a .docx file into a page. Both happen in your browser: the files are not uploaded anywhere.
+
 Copies hosted on Vercel, including the live site, count visits with Vercel Web Analytics. It records which kind of screen was opened, such as Home or a page, but not which page or anything in it. Copies run anywhere else count nothing.
 
 ## Sync between devices (optional)
@@ -65,6 +67,7 @@ npm run lint     # oxlint
 | `src/editor/` | Editor, toolbar, slash menu, ink, stickies, images, code blocks, find and replace |
 | `src/db.ts` | Database tables and helpers |
 | `src/backup.ts` | Export and import |
+| `src/share.ts`, `src/word/` | PDF and Word export, Word import |
 
 ## Contributing
 

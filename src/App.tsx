@@ -1,4 +1,4 @@
-import { Columns2, FileText, Folder, FolderPlus, Maximize2, Menu as MenuIcon, Minimize2, PanelBottomClose, PanelBottomOpen, Palette as PaletteIcon, Plus, Search, Settings, SquareCheck, StickyNote, ZoomIn, ZoomOut } from 'lucide-react'
+import { Columns2, FileText, FileUp, Folder, FolderPlus, Maximize2, Menu as MenuIcon, Minimize2, PanelBottomClose, PanelBottomOpen, Palette as PaletteIcon, Plus, Search, Settings, SquareCheck, StickyNote, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { newNotebook, newPage } from './actions'
 import { BoardView, composeNote, NoteDialogHost } from './components/Board'
@@ -9,6 +9,7 @@ import { PageView } from './components/PageView'
 import { MobileDrawer, Rail, Sidebar } from './components/Sidebar'
 import { HomeView, SettingsView, TrashView } from './components/Views'
 import { currentBackdrop, setTheme, useApplyPrefs, useCustomBackdropUrl, usePrefs, useTree } from './data'
+import { pickWord } from './share'
 import { go, goExact, useIsMobile, usePageZoom, useRoute, useUI } from './store'
 import { backdropThumb, backdropUrl, THEMES } from './themes'
 
@@ -156,6 +157,8 @@ export default function App() {
                 { label: 'Page', icon: <FileText size={15} aria-hidden />, run: () => void newPage(route.name === 'page' ? route.id : undefined) },
                 { label: 'Quick note', icon: <StickyNote size={15} aria-hidden />, run: () => composeNote('text') },
                 { label: 'Checklist', icon: <SquareCheck size={15} aria-hidden />, run: () => composeNote('checklist') },
+                'sep',
+                { label: 'Import Word file', icon: <FileUp size={15} aria-hidden />, run: () => pickWord(route.name === 'page' ? route.id : undefined) },
               ]}
             />
           )}
@@ -262,6 +265,7 @@ export default function App() {
                     })
                   },
                 },
+                { label: 'Import Word file', icon: <FileUp size={16} aria-hidden />, run: () => pickWord() },
               ]}
             />
           )}

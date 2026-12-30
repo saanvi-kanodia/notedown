@@ -1,10 +1,11 @@
 import MiniSearch from 'minisearch'
-import { Archive, ArrowLeft, Columns2, FilePlus2, FileText, FolderPlus, Palette as PaletteIcon, Search, Settings, SquareCheck, StickyNote, Trash2, X } from 'lucide-react'
+import { Archive, ArrowLeft, Columns2, FilePlus2, FileUp, FileText, FolderPlus, Palette as PaletteIcon, Search, Settings, SquareCheck, StickyNote, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { newNotebook, newPage } from '../actions'
 import { db, pathOf } from '../db'
 import { setTheme, type Tree } from '../data'
+import { pickWord } from '../share'
 import { go, openBeside, useIsMobile, useRoute, useUI } from '../store'
 import { THEMES } from '../themes'
 import { composeNote } from './Board'
@@ -102,6 +103,7 @@ function PaletteDialog({ tree }: { tree: Tree }) {
     { key: 'c-qn', group: 'Commands', title: 'New quick note', icon: <StickyNote size={16} />, run: () => composeNote('text') },
     { key: 'c-cl', group: 'Commands', title: 'New checklist', icon: <SquareCheck size={16} />, run: () => composeNote('checklist') },
     { key: 'c-nb', group: 'Commands', title: 'New notebook', icon: <FolderPlus size={16} />, run: () => void newNotebook() },
+    { key: 'c-word', group: 'Commands', title: 'Import Word file', icon: <FileUp size={16} />, run: () => pickWord(currentPage) },
     { key: 'c-theme', group: 'Commands', title: 'Change theme', icon: <PaletteIcon size={16} />, run: () => go('/settings') },
     ...THEMES.map((t) => ({
       key: `c-t-${t.id}`,

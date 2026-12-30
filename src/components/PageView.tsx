@@ -1,6 +1,6 @@
 import type { Editor, JSONContent } from '@tiptap/react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlignJustify, ArrowLeft, Blend, Check, Columns2, FilePlus2, Grid3x3, Grip, Info, MoreHorizontal, MoreVertical, PenLine, Pencil, Search, Square, Trash2, X } from 'lucide-react'
+import { AlignJustify, ArrowLeft, Blend, Check, Columns2, FileDown, FilePlus2, FileType2, Grid3x3, Grip, Info, MoreHorizontal, MoreVertical, PenLine, Pencil, Search, Square, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { moveToTrash, newChild } from '../actions'
@@ -10,6 +10,7 @@ import { PageEditor, type SaveState } from '../editor/Editor'
 import { useFind } from '../editor/find'
 import { useInkMode } from '../editor/pageink'
 import { usePen } from '../editor/drawing'
+import { savePdf, saveWord } from '../share'
 import { go, goExact, useIsMobile, usePageZoom, useUI } from '../store'
 import { Menu } from './Popups'
 
@@ -133,6 +134,11 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
   const currentTheme = document.documentElement.dataset.theme ?? 'forest'
   const isPlainTheme = currentTheme === 'white' || currentTheme === 'dark'
 
+  const exportItems = [
+    { label: 'Save as PDF', icon: <FileDown size={15} aria-hidden />, run: () => void savePdf(node) },
+    { label: 'Save as Word', icon: <FileType2 size={15} aria-hidden />, run: () => void saveWord(node, editorRef.current?.getJSON() ?? content) },
+  ]
+
   const mobileMenuItems = [
     { label: 'Find in page', icon: <Search size={15} aria-hidden />, run: () => useFind.getState().show(node.id, false, '') },
     { label: 'Draw on page', icon: <PenLine size={15} aria-hidden />, run: startInkMode },
@@ -155,6 +161,8 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
           },
         ]
       : []),
+    'sep' as const,
+    ...exportItems,
     'sep' as const,
     { label: 'Page details', icon: <Info size={15} aria-hidden />, run: () => setShowInfo(true) },
     { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, node.id) },
@@ -276,6 +284,8 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
               : [
                   { label: 'New subpage', icon: <FilePlus2 size={15} aria-hidden />, run: () => void newChild(node) },
                   ...(other ? [] : [{ label: 'Open a page beside this', icon: <Columns2 size={15} aria-hidden />, run: () => useUI.getState().setBeside(true) }]),
+                  'sep',
+                  ...exportItems,
                   'sep',
                   { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, node.id) },
                 ]

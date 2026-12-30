@@ -1,8 +1,9 @@
+import type { JSONContent } from '@tiptap/react'
 import { createNode, db, purgeNode, restoreNode, sectionOf, trashNode, type TreeNode } from './db'
 import { go, goExact, openPages, useUI } from './store'
 
-/** New page in the section you are in, else the first section; makes one if there is none. */
-export async function newPage(currentPageId?: string) {
+/** New page in the section you are in, else the first section; makes one if there is none. It can start with writing in it. */
+export async function newPage(currentPageId?: string, start?: { title: string; content: JSONContent; text: string }) {
   const all = await db.nodes.toArray()
   const byId = new Map(all.map((n) => [n.id, n]))
   let section: TreeNode | undefined
@@ -22,7 +23,8 @@ export async function newPage(currentPageId?: string) {
       section = await createNode('section', nb.id, 'Notes', nb.color)
     }
   }
-  const page = await createNode('page', section.id)
+  const page = await createNode('page', section.id, start?.title)
+  if (start) await db.docs.put({ id: page.id, content: start.content, text: start.text, updatedAt: page.updatedAt })
   const ui = useUI.getState()
   ui.toggle(section.id, true)
   if (section.parentId) ui.toggle(section.parentId, true)
