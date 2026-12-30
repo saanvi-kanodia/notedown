@@ -1,5 +1,5 @@
 import { Columns2, FileText, Folder, FolderPlus, Maximize2, Menu as MenuIcon, Minimize2, PanelBottomClose, PanelBottomOpen, Palette as PaletteIcon, Plus, Search, Settings, SquareCheck, StickyNote, ZoomIn, ZoomOut } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { newNotebook, newPage } from './actions'
 import { BoardView, composeNote, NoteDialogHost } from './components/Board'
 import { ConfirmHost, Menu, ToastHost } from './components/Popups'
@@ -37,6 +37,27 @@ export default function App() {
     useUI.getState().setMini(false)
     useUI.getState().setDrawer(false)
   }, [where])
+  // On a phone the whole page scrolls, so each screen has to start at its own top.
+  useLayoutEffect(() => {
+    if (!mobile) return
+    history.scrollRestoration = 'manual'
+    window.scrollTo(0, 0)
+  }, [mobile, where, homeFolder])
+  // iPhone slides the whole page up when the keyboard opens; the bar with Done and Format moves down by as much, so it stays in view.
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!mobile || !vv) return
+    const root = document.documentElement
+    const follow = () => root.style.setProperty('--kb-shift', vv.scale > 1.01 ? '0px' : `${Math.max(0, Math.round(vv.offsetTop))}px`)
+    follow()
+    vv.addEventListener('resize', follow)
+    vv.addEventListener('scroll', follow)
+    return () => {
+      vv.removeEventListener('resize', follow)
+      vv.removeEventListener('scroll', follow)
+      root.style.removeProperty('--kb-shift')
+    }
+  }, [mobile])
   const [themeMenu, setThemeMenu] = useState<HTMLElement | null>(null)
   const [newMenu, setNewMenu] = useState<HTMLElement | null>(null)
   const [fabMenu, setFabMenu] = useState<HTMLElement | null>(null)

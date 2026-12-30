@@ -75,10 +75,16 @@ function recognitionCtor(): RecognitionCtor | null {
 /** iPad and iPhone. An iPad says it is a Mac, so the touch screen gives it away. */
 const APPLE_TOUCH = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
+/** Apple lets only Safari listen on an iPhone or iPad. Other browsers there offer speech recognition that never starts. */
+const APPLE_NOT_SAFARI = APPLE_TOUCH && /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|YaBrowser|GSA\/|Brave/.test(navigator.userAgent)
+const ANDROID = /Android/.test(navigator.userAgent)
+/** The keyboard's own dictation works in every iPhone browser. */
+const KEYBOARD_MIC = 'Tap the microphone on your keyboard to speak instead, or open NoteDown in Safari.'
+
 const ERRORS: Record<string, string> = {
   'not-allowed': 'Microphone access is blocked. Allow the microphone for this site in your browser, then try again.',
   'service-not-allowed': APPLE_TOUCH
-    ? 'Speech to text is turned off. Turn on Dictation in Settings › General › Keyboard, then try again.'
+    ? 'Speech to text is turned off. Turn on Dictation in Settings › General › Keyboard, or tap the microphone on your keyboard.'
     : 'Speech to text is turned off in this browser.',
   'audio-capture': 'No microphone was found.',
   network: 'Speech to text needs an internet connection.',
@@ -223,7 +229,8 @@ function listen(editor: Editor, pageId: string) {
   const r = new Ctor()
   rec = r
   target = editor
-  r.continuous = true
+  // Android repeats earlier words as new phrases in one long session, so there it hears one phrase at a time and carries on.
+  r.continuous = !ANDROID
   r.interimResults = true
   const lang = useDictate.getState().lang || navigator.language || 'en-US'
   // Safari does not know Chrome's name for Mandarin; both know this one.
@@ -260,9 +267,10 @@ function listen(editor: Editor, pageId: string) {
   }
   r.onend = () => {
     if (rec !== r) return
+    const heard = typed.length > 0 || !!pending
     flush(editor)
     // The browser ends a session after a pause; carry on listening until told to stop.
-    quickEnds = Date.now() - startedAt < 1000 ? quickEnds + 1 : 0
+    quickEnds = !heard && Date.now() - startedAt < 1000 ? quickEnds + 1 : 0
     if (quickEnds >= 3 || editor.isDestroyed) {
       if (quickEnds >= 3) say('Speech to text could not keep listening.')
       stopDictation()
@@ -318,8 +326,10 @@ export function stopDictation() {
 }
 
 export function startDictation(editor: Editor, pageId: string) {
-  if (!recognitionCtor()) {
-    say(APPLE_TOUCH ? 'Speech to text is not available here. On an iPad or iPhone it works in Safari.' : 'Speech to text is not available in this browser. Try Chrome, Edge or Safari.')
+  if (APPLE_NOT_SAFARI || !recognitionCtor()) {
+    // Opens the keyboard, where the other microphone is.
+    if (APPLE_TOUCH) editor.commands.focus()
+    say(APPLE_TOUCH ? KEYBOARD_MIC : 'Speech to text is not available in this browser. Try Chrome, Edge or Safari.')
     return
   }
   stopDictation()

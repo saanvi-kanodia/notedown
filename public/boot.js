@@ -19,4 +19,6 @@ try {
     document.documentElement.style.setProperty('--head-font', f.stack);
     document.documentElement.style.setProperty('--page-scale', String(f.scale || 1));
   }
+  // On a phone the app always opens on Home, not on the Settings screen a tab was left on.
+  if (location.hash === '#/settings' && matchMedia('(max-width: 860px)').matches) history.replaceState(null, '', location.pathname + location.search + '#/');
 } catch (e) {}

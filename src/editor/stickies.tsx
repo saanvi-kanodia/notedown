@@ -57,7 +57,7 @@ export function StickyLayer({ pageId, docRef }: { pageId: string; docRef: React.
   useEffect(() => {
     const add = () => {
         const sheet = docRef.current?.parentElement
-        const view = sheet ? sheet.scrollTop / z - box.top + 72 : 0
+        const view = sheet ? (sheet.scrollTop + Math.max(0, -sheet.getBoundingClientRect().top)) / z - box.top + 72 : 0
         const right = Math.min(380 + 24, cx - W - 16)
         const x = Math.max(-cx + 16, right)
         let y = Math.max(0, Math.round(view))

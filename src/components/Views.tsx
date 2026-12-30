@@ -3,7 +3,6 @@ import { ArrowDown, ArrowLeft, Check, ChevronDown, Download, FileText, Folder, F
 import { createPortal } from 'react-dom'
 import { exportBackup, importBackup } from '../backup'
 import { SyncSettings } from './SyncSettings'
-import { SYNC_CONFIGURED, useSync } from '../sync/engine'
 import { useEffect, useRef, useState } from 'react'
 import { fontById, FONT_GROUPS, fontStack, GOOGLE_FONTS, loadPreviews } from '../fonts'
 import { deleteForever, moveToTrash, newChild, newNotebook, newPage } from '../actions'
@@ -645,9 +644,6 @@ export function SettingsView() {
   const customUrl = useCustomBackdropUrl()
   const fileRef = useRef<HTMLInputElement>(null)
   const backupRef = useRef<HTMLInputElement>(null)
-  const pageCount = useLiveQuery(() => db.nodes.where('kind').equals('page').count(), [])
-  const noteCount = useLiveQuery(() => db.notes.count(), [])
-  const synced = useSync((s) => SYNC_CONFIGURED && !!s.user)
 
   const upload = async (f: File) => {
     await db.files.put({ id: 'custom-backdrop', blob: f, name: f.name, type: f.type, createdAt: Date.now() })
@@ -815,11 +811,6 @@ export function SettingsView() {
                 <p className="note">Fonts in the groups come from Google Fonts, fetched when you pick one. Your notes stay on this device.</p>
               </div>
             )}
-
-            <h2>Storage</h2>
-            <p className="muted">
-              {synced ? 'Everything is saved in this browser and synced to your account' : 'Everything is saved in this browser on this device'}: {plural(pageCount ?? 0, 'page')} and {plural(noteCount ?? 0, 'quick note')} so far.
-            </p>
 
             <h2>Backup</h2>
             <p className="muted">
