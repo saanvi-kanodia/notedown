@@ -94,4 +94,9 @@ export function useApplyPrefs(prefs: Prefs) {
     const meta = document.querySelector('meta[name="theme-color"]')
     meta?.setAttribute('content', prefs.theme === 'dark' ? '#191919' : prefs.theme === 'space' || prefs.theme === 'ocean' ? '#000000' : '#ffffff')
   }, [prefs.theme, prefs.font, prefs.ready])
+  // boot.js starts loading this photo on the next visit, before the app itself has loaded.
+  const photo = currentBackdrop(prefs)?.id ?? ''
+  useEffect(() => {
+    if (prefs.ready) localStorage.setItem('nd-backdrop', photo === 'custom' ? '' : photo)
+  }, [photo, prefs.ready])
 }

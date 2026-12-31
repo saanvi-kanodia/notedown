@@ -1,15 +1,14 @@
 import { Columns2, FileText, FileUp, Folder, FolderPlus, Maximize2, Menu as MenuIcon, Minimize2, PanelBottomClose, PanelBottomOpen, Palette as PaletteIcon, Plus, Search, Settings, SquareCheck, StickyNote, ZoomIn, ZoomOut } from 'lucide-react'
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { newNotebook, newPage } from './actions'
 import { BoardView, composeNote, NoteDialogHost } from './components/Board'
 import { ConfirmHost, Menu, ToastHost } from './components/Popups'
 import { Palette } from './components/Palette'
 import { PasswordDialogHost, ProfileButton, SignInDialogHost } from './components/SyncSettings'
-import { PageView } from './components/PageView'
 import { MobileDrawer, Rail, Sidebar } from './components/Sidebar'
 import { HomeView, SettingsView, TrashView } from './components/Views'
 import { currentBackdrop, setTheme, useApplyPrefs, useCustomBackdropUrl, usePrefs, useTree } from './data'
-import { pickWord } from './share'
+import { PageView, pickWord } from './later'
 import { go, goExact, useIsMobile, usePageZoom, useRoute, useUI } from './store'
 import { backdropThumb, backdropUrl, THEMES } from './themes'
 
@@ -217,6 +216,7 @@ export default function App() {
           {!mobile && (
             <ViewControls page={route.name === 'page'} split={route.name === 'page' ? route.split : undefined} id={route.name === 'page' ? route.id : undefined} />
           )}
+          <Suspense fallback={<div className="sheet" aria-busy="true" />}>
           {!tree ? null : route.name === 'page' && route.split && !mobile ? (
             <>
               <PageView key="left" id={route.id} tree={tree} other={route.split} />
@@ -233,6 +233,7 @@ export default function App() {
           ) : (
             <HomeView tree={tree} />
           )}
+          </Suspense>
         </main>
       </div>
       {mobile && route.name === 'home' && (
