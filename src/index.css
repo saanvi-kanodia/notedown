@@ -1102,6 +1102,13 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 /* Rearranging: a bar shows where a dragged card or sidebar row will land. */
 .cards .card { position: relative; }
 .card.dragging { opacity: 0.45; }
+/* The ⋮ menu of a page card: top right when the pointer or keyboard is on the card. The path fades out beneath it. */
+.card-wrap { position: relative; display: grid; min-width: 0; }
+.card-more { position: absolute; top: 8px; right: 6px; width: 26px; min-width: 26px; height: 28px; padding: 0; justify-content: center; opacity: 0; transition: opacity 0.12s ease; }
+.card-wrap:is(:hover, :focus-within, .menu-open) .card-more { opacity: 1; }
+.card-wrap .card-path { flex: 1; }
+.card-wrap:is(:hover, :focus-within, .menu-open) .card-path { mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent calc(100% - 20px)); }
+@media (hover: none) { .card-more { opacity: 1; } }
 .card:is(.drop-before, .drop-after)::after { content: ''; position: absolute; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--focus); pointer-events: none; }
 .card.drop-before::after { left: -8px; }
 .card.drop-after::after { right: -8px; }

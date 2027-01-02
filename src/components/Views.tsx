@@ -384,7 +384,7 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
   const pages = tree.all.filter((n) => n.kind === 'page' && tree.visible(n)).sort((a, b) => b.updatedAt - a.updatedAt)
   const placed = (order ?? []).map((id) => pages.find((p) => p.id === id)).filter((p): p is TreeNode => !!p)
   const recent = [...placed, ...pages.filter((p) => !placed.includes(p))].slice(0, 9)
-  const [bookMenu, setBookMenu] = useState<{ anchor: HTMLElement; node: TreeNode } | null>(null)
+  const [cardMenu, setCardMenu] = useState<{ anchor: HTMLElement; node: TreeNode } | null>(null)
   const [drag, setDrag] = useState<string | null>(null)
   const [dropAt, setDropAt] = useState<{ id: string; side: 'before' | 'after' } | null>(null)
   const arrange = (id: string, target: string, side: 'before' | 'after') => {
@@ -449,52 +449,63 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
               const path = pathOf(n, tree.byId)
               const nb = path[0]
               return (
-                <a
-                  key={n.id}
-                  className={`card${drag === n.id ? ' dragging' : ''}${dropAt?.id === n.id ? ` drop-${dropAt.side}` : ''}`}
-                  href={`#/page/${n.id}`}
-                  title="Drag to rearrange; ⌥← ⌥→ with the keyboard"
-                  onDragStart={(e) => {
-                    setDrag(n.id)
-                    e.dataTransfer.effectAllowed = 'move'
-                  }}
-                  onDragEnd={() => {
-                    setDrag(null)
-                    setDropAt(null)
-                  }}
-                  onDragOver={(e) => {
-                    if (!drag || drag === n.id) return
-                    e.preventDefault()
-                    const r = e.currentTarget.getBoundingClientRect()
-                    const side = e.clientX < r.left + r.width / 2 ? 'before' : 'after'
-                    if (dropAt?.id !== n.id || dropAt.side !== side) setDropAt({ id: n.id, side })
-                  }}
-                  onDragLeave={() => setDropAt(null)}
-                  onDrop={(e) => {
-                    e.preventDefault()
-                    if (drag && dropAt) arrange(drag, dropAt.id, dropAt.side)
-                    setDrag(null)
-                    setDropAt(null)
-                  }}
-                  onKeyDown={(e) => {
-                    if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
-                    e.preventDefault()
-                    const i = recent.indexOf(n)
-                    const j = e.key === 'ArrowLeft' ? i - 1 : i + 1
-                    if (j < 0 || j >= recent.length) return
-                    arrange(n.id, recent[j].id, e.key === 'ArrowLeft' ? 'before' : 'after')
-                    const el = e.currentTarget
-                    requestAnimationFrame(() => el.focus())
-                  }}
-                >
-                  <span className="card-meta">
-                    {nb && <span className="swatch-nb" style={{ background: nb.color }} />}
-                    <span className="card-path">{path.map((p) => p.title || 'Untitled').join(' / ')}</span>
-                  </span>
-                  <span className="card-title">{n.title || 'Untitled'}</span>
-                  <span className="card-snip">{texts?.get(n.id) || 'Empty page'}</span>
-                  <span className="card-meta card-foot">{edited(n.updatedAt)}</span>
-                </a>
+                <div key={n.id} className={cardMenu?.node.id === n.id ? 'card-wrap menu-open' : 'card-wrap'}>
+                  <a
+                    className={`card${drag === n.id ? ' dragging' : ''}${dropAt?.id === n.id ? ` drop-${dropAt.side}` : ''}`}
+                    href={`#/page/${n.id}`}
+                    title="Drag to rearrange; ⌥← ⌥→ with the keyboard"
+                    onDragStart={(e) => {
+                      setDrag(n.id)
+                      e.dataTransfer.effectAllowed = 'move'
+                    }}
+                    onDragEnd={() => {
+                      setDrag(null)
+                      setDropAt(null)
+                    }}
+                    onDragOver={(e) => {
+                      if (!drag || drag === n.id) return
+                      e.preventDefault()
+                      const r = e.currentTarget.getBoundingClientRect()
+                      const side = e.clientX < r.left + r.width / 2 ? 'before' : 'after'
+                      if (dropAt?.id !== n.id || dropAt.side !== side) setDropAt({ id: n.id, side })
+                    }}
+                    onDragLeave={() => setDropAt(null)}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      if (drag && dropAt) arrange(drag, dropAt.id, dropAt.side)
+                      setDrag(null)
+                      setDropAt(null)
+                    }}
+                    onKeyDown={(e) => {
+                      if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
+                      e.preventDefault()
+                      const i = recent.indexOf(n)
+                      const j = e.key === 'ArrowLeft' ? i - 1 : i + 1
+                      if (j < 0 || j >= recent.length) return
+                      arrange(n.id, recent[j].id, e.key === 'ArrowLeft' ? 'before' : 'after')
+                      const el = e.currentTarget
+                      requestAnimationFrame(() => el.focus())
+                    }}
+                  >
+                    <span className="card-meta">
+                      {nb && <span className="swatch-nb" style={{ background: nb.color }} />}
+                      <span className="card-path">{path.map((p) => p.title || 'Untitled').join(' / ')}</span>
+                    </span>
+                    <span className="card-title">{n.title || 'Untitled'}</span>
+                    <span className="card-snip">{texts?.get(n.id) || 'Empty page'}</span>
+                    <span className="card-meta card-foot">{edited(n.updatedAt)}</span>
+                  </a>
+                  <button
+                    className="tb card-more"
+                    aria-label={`More options for ${n.title || 'Untitled'}`}
+                    title="More options"
+                    aria-haspopup="menu"
+                    aria-expanded={cardMenu?.node.id === n.id}
+                    onClick={(e) => setCardMenu(cardMenu ? null : { anchor: e.currentTarget, node: n })}
+                  >
+                    <MoreVertical size={18} aria-hidden />
+                  </button>
+                </div>
               )
             })}
           </div>
@@ -509,22 +520,22 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
                   nb={nb}
                   sub={counts(nb)}
                   cover={covers.get(nb.id)}
-                  menuOpen={bookMenu?.node.id === nb.id}
+                  menuOpen={cardMenu?.node.id === nb.id}
                   onOpen={() => openNotebook(nb, tree)}
-                  onMore={(anchor) => setBookMenu(bookMenu ? null : { anchor, node: nb })}
+                  onMore={(anchor) => setCardMenu(cardMenu ? null : { anchor, node: nb })}
                 />
                 ))}
               </div>
           </>
         )}
       </div>
-      {bookMenu && (
+      {cardMenu && (
         <Menu
-          anchor={bookMenu.anchor}
-          onClose={() => setBookMenu(null)}
+          anchor={cardMenu.anchor}
+          onClose={() => setCardMenu(null)}
           items={[
-            archiveItem(bookMenu.node, tree),
-            { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(bookMenu.node) },
+            archiveItem(cardMenu.node, tree),
+            { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(cardMenu.node) },
           ]}
         />
       )}
