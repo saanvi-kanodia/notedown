@@ -631,12 +631,12 @@ function ThemeThumb({ theme }: { theme: Theme }) {
   return (
     <span className="thumb">
       <img src={backdropThumb(b.id)} alt="" style={{ objectPosition: b.position }} />
-      {(!dark || theme.id === 'brandnew') && <span className="mini side-m" style={{ background: dark ? '#81ab6e' : 'rgb(248 250 250 / 0.82)' }} />}
-      <span className="mini sheet-m" style={{ background: theme.id === 'brandnew' ? 'rgb(6 48 30 / 0.84)' : dark ? 'rgb(8 9 12 / 0.78)' : 'rgb(251 252 252 / 0.9)', border: dark ? '1px solid rgb(255 255 255 / 0.16)' : 0 }}>
+      {!dark && <span className="mini side-m" style={{ background: theme.id === 'brandnew' ? '#81ab6e' : 'rgb(248 250 250 / 0.82)' }} />}
+      <span className="mini sheet-m" style={{ background: theme.id === 'brandnew' ? '#89b175' : dark ? 'rgb(8 9 12 / 0.78)' : 'rgb(251 252 252 / 0.9)', border: dark ? '1px solid rgb(255 255 255 / 0.16)' : 0 }}>
         <i style={{ width: '58%', height: '7%', background: dark ? '#ffffff' : '#1c2836' }} />
-        <i style={{ width: '90%', background: dark ? '#8e8e8e' : '#a3adb6' }} />
-        <i style={{ width: '78%', background: dark ? '#8e8e8e' : '#a3adb6' }} />
-        <i style={{ width: '86%', background: dark ? '#8e8e8e' : '#a3adb6' }} />
+        <i style={{ width: '90%', background: theme.id === 'brandnew' ? '#4c7a4f' : dark ? '#8e8e8e' : '#a3adb6' }} />
+        <i style={{ width: '78%', background: theme.id === 'brandnew' ? '#4c7a4f' : dark ? '#8e8e8e' : '#a3adb6' }} />
+        <i style={{ width: '86%', background: theme.id === 'brandnew' ? '#4c7a4f' : dark ? '#8e8e8e' : '#a3adb6' }} />
       </span>
     </span>
   )

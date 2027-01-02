@@ -133,7 +133,7 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
 
   const minutes = Math.max(1, Math.round(save.words / 220))
   const currentTheme = document.documentElement.dataset.theme ?? 'forest'
-  const isPlainTheme = currentTheme === 'white' || currentTheme === 'dark'
+  const isPlainTheme = currentTheme === 'white' || currentTheme === 'dark' || currentTheme === 'brandnew'
 
   const exportItems = [
     { label: 'Save as PDF', icon: <FileDown size={15} aria-hidden />, run: () => void savePdf(node) },
