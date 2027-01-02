@@ -12,6 +12,7 @@ export async function newPage(currentPageId?: string, start?: { title: string; c
     if (cur) section = sectionOf(cur, byId)
   }
   if (!section || isHidden(section, byId) || archivedRoot(section, byId)) {
+    section = undefined
     const live = all.filter((n) => !n.trashedAt && !n.archivedAt)
     const notebooks = live.filter((n) => n.kind === 'notebook').sort((a, b) => a.order - b.order)
     for (const nb of notebooks) {
