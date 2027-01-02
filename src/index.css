@@ -1082,6 +1082,15 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .lr-fold { flex: none; color: var(--muted); }
 .lr-open[aria-expanded='true'] .lr-fold { transform: rotate(90deg); }
 .list > .lr-inside { margin: 0 0 0 29px; }
+/* Trash: tick several items, then restore or delete them together from the bar, which stays in reach while the list scrolls. */
+.pick-bar {
+  position: sticky; top: 8px; z-index: 3; display: flex; align-items: center; gap: 4px; min-height: 44px; box-sizing: border-box; margin: 0 -10px 6px; padding: 4px 6px 4px 10px;
+  border: 1px solid var(--pop-line); border-radius: 10px; background: var(--pop-bg); color: var(--ink);
+}
+.pick-all { display: flex; align-items: center; gap: 12px; min-height: 36px; margin-right: auto; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.lr-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; }
+.pick-all input, .lr-pick input { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--check); cursor: pointer; }
+.list-row.ticked { background: var(--selected); }
 .empty { padding: 4px 0; color: var(--muted); }
 .view-head + h2 { margin-top: 0; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 12px; }
@@ -1851,6 +1860,7 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
   .sheet > .view { padding: 10px 16px calc(92px + env(safe-area-inset-bottom)); }
   .sheet > .view.m-home-view { padding-top: 4px; }
   .view-head { margin-bottom: 14px; }
+  .pick-bar { top: calc(76px + env(safe-area-inset-top)); margin-inline: 0; }
   .view h1 { font-size: 24px; }
 
   /* Ink tools stay single-row scrollable on phones instead of wrapping 4 lines. */

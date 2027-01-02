@@ -6,7 +6,7 @@ import { SyncSettings } from './SyncSettings'
 import { useEffect, useRef, useState } from 'react'
 import { fontById, FONT_GROUPS, fontStack, GOOGLE_FONTS, loadPreviews } from '../fonts'
 import { deleteForever, moveToTrash, newChild, newNotebook, newPage } from '../actions'
-import { db, emptyTrash, pathOf, renameNode, restoreNode, setSetting, type TreeNode } from '../db'
+import { db, emptyTrash, pathOf, purgeNode, renameNode, restoreNode, setSetting, type TreeNode } from '../db'
 import { currentBackdrop, setBackdrop, setTheme, useCustomBackdropUrl, usePrefs, type Tree } from '../data'
 import { glimpse } from '../glimpse'
 import { go, useIsMobile, useUI } from '../store'
@@ -488,12 +488,12 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
         )}
         {notebooks.length > 0 && (
           <>
-            <h2>Notebooks</h2>
-            <div className="books">
-              {notebooks.map((nb) => (
-                <Book key={nb.id} nb={nb} sub={counts(nb)} onOpen={() => openNotebook(nb, tree)} />
-              ))}
-            </div>
+              <h2>Notebooks</h2>
+              <div className="books">
+                {notebooks.map((nb) => (
+                  <Book key={nb.id} nb={nb} sub={counts(nb)} onOpen={() => openNotebook(nb, tree)} />
+                ))}
+              </div>
           </>
         )}
       </div>
@@ -523,6 +523,40 @@ export function TrashView({ tree }: { tree: Tree }) {
   const mobile = useIsMobile()
   const notes = useTrashedNotes() ?? []
   const total = tree.trashed.length + notes.length
+  const showToast = useUI((s) => s.showToast)
+
+  // Ticked items. Ids of items that have since left the trash are ignored.
+  const [ticked, setTicked] = useState<Set<string>>(new Set())
+  const pickedNotes = notes.filter((n) => ticked.has(n.id))
+  const pickedNodes = tree.trashed.filter((n) => ticked.has(n.id))
+  const picked = pickedNotes.length + pickedNodes.length
+  const all = picked === total
+  const tick = (id: string) =>
+    setTicked((old) => {
+      const next = new Set(old)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  const count = plural(picked, 'item')
+
+  const restorePicked = async () => {
+    for (const n of pickedNotes) await restoreNote(n.id)
+    for (const n of pickedNodes) await restoreNode(n.id)
+    setTicked(new Set())
+    showToast({ text: `${count} restored` })
+  }
+  const deletePicked = () =>
+    ask({
+      title: `Delete ${count} forever?`,
+      body: `The ${picked === 1 ? 'item you ticked' : `${picked} items you ticked`} and everything in ${picked === 1 ? 'it' : 'them'} will be deleted. This cannot be undone.`,
+      confirm: 'Delete forever',
+      onConfirm: async () => {
+        for (const n of pickedNotes) await db.notes.delete(n.id)
+        for (const n of pickedNodes) await purgeNode(n.id)
+        setTicked(new Set())
+        showToast({ text: `${count} deleted` })
+      },
+    })
   return (
     <div className="sheet">
       <div className="view">
@@ -548,52 +582,85 @@ export function TrashView({ tree }: { tree: Tree }) {
         {total === 0 ? (
           <p className="empty">The trash is empty.</p>
         ) : (
-          <div className="list">
-            {notes.map((n) => {
-              const name = n.title.trim() || (n.items ? n.items.map((i) => i.text) : n.body.split('\n')).find((l) => l.trim()) || 'Untitled note'
-              return (
-                <div key={n.id} className="list-row">
-                  <span className="lr-icon">
-                    <StickyNote size={17} aria-hidden />
-                  </span>
-                  <span className="lr-text">
-                    <span className="lr-title">{name}</span>
-                    <span className="lr-sub">Quick note, deleted {dateFmt(n.trashedAt ?? 0)}</span>
-                  </span>
-                  <button className="tb" aria-label={`Restore ${name}`} title="Restore" onClick={() => void restoreNote(n.id)}>
+          <>
+            <div className="pick-bar" role="toolbar" aria-label="Ticked items">
+              <label className="pick-all">
+                <input
+                  type="checkbox"
+                  checked={all}
+                  ref={(el) => {
+                    if (el) el.indeterminate = picked > 0 && !all
+                  }}
+                  onChange={() => setTicked(all ? new Set() : new Set([...notes, ...tree.trashed].map((n) => n.id)))}
+                />
+                <span aria-live="polite">{picked ? `${picked} selected` : 'Select all'}</span>
+              </label>
+              {picked > 0 && (
+                <>
+                  <button className="tb" onClick={() => void restorePicked()}>
                     <RotateCcw size={16} aria-hidden />
-                    {!mobile && 'Restore'}
+                    Restore
                   </button>
-                  <button className="tb warn" aria-label={`Delete ${name} forever`} title="Delete forever" onClick={() => deleteNoteForever(n)}>
-                    <X size={16} aria-hidden />
-                    {!mobile && 'Delete forever'}
+                  <button className="tb warn" onClick={deletePicked}>
+                    <Trash2 size={16} aria-hidden />
+                    Delete forever
                   </button>
-                </div>
-              )
-            })}
-            {tree.trashed.map((n) => {
-              const where = pathOf(n, tree.byId).map((p) => p.title || 'Untitled').join(' / ')
-              return (
-                <div key={n.id} className="list-row">
-                  <span className="lr-icon">{kindIcon(n)}</span>
-                  <span className="lr-text">
-                    <span className="lr-title">{n.title || 'Untitled'}</span>
-                    <span className="lr-sub">
-                      {where ? `From ${where}, ` : ''}deleted {dateFmt(n.trashedAt ?? 0)}
-                    </span>
-                  </span>
-                  <button className="tb" aria-label={`Restore ${n.title || 'Untitled'}`} title="Restore" onClick={() => void restoreNode(n.id)}>
-                    <RotateCcw size={16} aria-hidden />
-                    {!mobile && 'Restore'}
-                  </button>
-                  <button className="tb warn" aria-label={`Delete ${n.title || 'Untitled'} forever`} title="Delete forever" onClick={() => deleteForever(n)}>
-                    <X size={16} aria-hidden />
-                    {!mobile && 'Delete forever'}
-                  </button>
-                </div>
-              )
-            })}
-          </div>
+                </>
+              )}
+            </div>
+            <div className="list">
+              {notes.map((n) => {
+                const name = n.title.trim() || (n.items ? n.items.map((i) => i.text) : n.body.split('\n')).find((l) => l.trim()) || 'Untitled note'
+                return (
+                  <div key={n.id} className={ticked.has(n.id) ? 'list-row ticked' : 'list-row'}>
+                    <label className="lr-pick">
+                      <input type="checkbox" checked={ticked.has(n.id)} onChange={() => tick(n.id)} />
+                      <span className="lr-icon">
+                        <StickyNote size={17} aria-hidden />
+                      </span>
+                      <span className="lr-text">
+                        <span className="lr-title">{name}</span>
+                        <span className="lr-sub">Quick note, deleted {dateFmt(n.trashedAt ?? 0)}</span>
+                      </span>
+                    </label>
+                    <button className="tb" aria-label={`Restore ${name}`} title="Restore" onClick={() => void restoreNote(n.id)}>
+                      <RotateCcw size={16} aria-hidden />
+                      {!mobile && 'Restore'}
+                    </button>
+                    <button className="tb warn" aria-label={`Delete ${name} forever`} title="Delete forever" onClick={() => deleteNoteForever(n)}>
+                      <X size={16} aria-hidden />
+                      {!mobile && 'Delete forever'}
+                    </button>
+                  </div>
+                )
+              })}
+              {tree.trashed.map((n) => {
+                const where = pathOf(n, tree.byId).map((p) => p.title || 'Untitled').join(' / ')
+                return (
+                  <div key={n.id} className={ticked.has(n.id) ? 'list-row ticked' : 'list-row'}>
+                    <label className="lr-pick">
+                      <input type="checkbox" checked={ticked.has(n.id)} onChange={() => tick(n.id)} />
+                      <span className="lr-icon">{kindIcon(n)}</span>
+                      <span className="lr-text">
+                        <span className="lr-title">{n.title || 'Untitled'}</span>
+                        <span className="lr-sub">
+                          {where ? `From ${where}, ` : ''}deleted {dateFmt(n.trashedAt ?? 0)}
+                        </span>
+                      </span>
+                    </label>
+                    <button className="tb" aria-label={`Restore ${n.title || 'Untitled'}`} title="Restore" onClick={() => void restoreNode(n.id)}>
+                      <RotateCcw size={16} aria-hidden />
+                      {!mobile && 'Restore'}
+                    </button>
+                    <button className="tb warn" aria-label={`Delete ${n.title || 'Untitled'} forever`} title="Delete forever" onClick={() => deleteForever(n)}>
+                      <X size={16} aria-hidden />
+                      {!mobile && 'Delete forever'}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </>
         )}
       </div>
     </div>
