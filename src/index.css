@@ -116,15 +116,15 @@
   --page-font: var(--font-ui);
   --head-font: var(--font-head);
   /* Quick note colours: soft pastels; --note-mix lets the glass show through on photo themes. */
-  --note-red: #fdebec;
-  --note-orange: #faebdd;
-  --note-yellow: #fbf3db;
-  --note-green: #edf3ec;
-  --note-teal: #e6f4f1;
-  --note-blue: #e7f3f8;
-  --note-purple: #f6f3f9;
-  --note-pink: #f9eef3;
-  --note-grey: #f1f1ef;
+  --note-red: #ffd0ca;
+  --note-orange: #ffd2a6;
+  --note-yellow: #ffe488;
+  --note-green: #c5e9b6;
+  --note-teal: #aee6da;
+  --note-blue: #b9dcfb;
+  --note-purple: #e0d5fb;
+  --note-pink: #fccadf;
+  --note-grey: #e2e2dd;
   --note-mix: 100%;
   /* Paper: dots a step darker than ruled lines, both quiet. */
   --paper-dot: rgb(55 53 47 / 0.22);
@@ -224,15 +224,15 @@
   --overlay: rgb(0 0 0 / 0.55);
   --scrim: none;
   --focus: #ebebeb;
-  --note-red: #4a2626;
-  --note-orange: #4b311e;
-  --note-yellow: #473f1c;
-  --note-green: #223b2a;
-  --note-teal: #1c3c3a;
-  --note-blue: #1f344c;
-  --note-purple: #332a4b;
-  --note-pink: #46263a;
-  --note-grey: #2c2c2c;
+  --note-red: #8a2f2f;
+  --note-orange: #85480f;
+  --note-yellow: #6b570a;
+  --note-green: #205c33;
+  --note-teal: #12625c;
+  --note-blue: #22548f;
+  --note-purple: #54409a;
+  --note-pink: #862e63;
+  --note-grey: #494c54;
   --note-mix: 100%;
   --paper-dot: rgb(255 255 255 / 0.16);
   --paper-line: rgb(255 255 255 / 0.08);
@@ -318,16 +318,16 @@
   --overlay: rgb(0 0 0 / 0.5);
   --scrim: linear-gradient(90deg, rgb(0 0 0 / 0.78) 0, rgb(0 0 0 / 0.5) 200px, rgb(0 0 0 / 0) 320px);
   --focus: #ffffff;
-  --note-red: #5a2a2a;
-  --note-orange: #583820;
-  --note-yellow: #554a1c;
-  --note-green: #24432e;
-  --note-teal: #1c4542;
-  --note-blue: #213b58;
-  --note-purple: #382e55;
-  --note-pink: #4f2a42;
-  --note-grey: #36373b;
-  --note-mix: 88%;
+  --note-red: #8a2f2f;
+  --note-orange: #85480f;
+  --note-yellow: #6b570a;
+  --note-green: #205c33;
+  --note-teal: #12625c;
+  --note-blue: #22548f;
+  --note-purple: #54409a;
+  --note-pink: #862e63;
+  --note-grey: #494c54;
+  --note-mix: 94%;
   --paper-dot: rgb(255 255 255 / 0.2);
   --paper-line: rgb(255 255 255 / 0.11);
   --note-lift: 0 2px 10px rgb(0 0 0 / 0.5);
@@ -383,7 +383,7 @@
   --chip-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 1px 2px rgb(14 22 32 / 0.06);
   --pop-shadow: 0 14px 36px rgb(0 0 0 / 0.16);
   --overlay: rgb(0 0 0 / 0.25);
-  --note-mix: 80%;
+  --note-mix: 92%;
   --paper-dot: color-mix(in srgb, var(--ink) 24%, transparent);
   --paper-line: color-mix(in srgb, var(--ink) 11%, transparent);
   --note-lift: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 4px 16px rgb(14 22 32 / 0.1);
@@ -436,6 +436,19 @@
   --side-hover: rgb(255 255 255 / 0.2);
   --side-selected: rgb(255 255 255 / 0.36);
   --side-shadow: none;
+  /* Quick notes are sheets of bright paper with dark writing, like the ones in the pictures. */
+  --note-paper: #f8f1df;
+  --note-ink: #0c2f1c;
+  --note-red: #ff9f88;
+  --note-orange: #ffb866;
+  --note-yellow: #ffdb66;
+  --note-green: #b4dd94;
+  --note-teal: #86d8c6;
+  --note-blue: #9ccdf6;
+  --note-purple: #c8b8f4;
+  --note-pink: #ffb3cd;
+  --note-grey: #dce3d6;
+  --note-mix: 100%;
 }
 :root[data-theme='forest'] {
   --bg: #dcddd8;
@@ -1335,6 +1348,15 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .qn .tb.on, .nf .tb.on { background: none; }
 :is(.qn, .nf) .tb:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 :is(.qn, .nf, .swatch)[data-color] { background: color-mix(in srgb, var(--nc) var(--note-mix), transparent); border-color: transparent; }
+:is(.qn, .nf)[data-color] { --muted: var(--ink-soft); }
+:root[data-theme='brandnew'] :is(.qn, .nf) {
+  color-scheme: light;
+  --ink: var(--note-ink); --ink-soft: color-mix(in srgb, var(--note-ink) 88%, transparent); --muted: color-mix(in srgb, var(--note-ink) 80%, transparent);
+  --hover: color-mix(in srgb, var(--note-ink) 9%, transparent); --selected: color-mix(in srgb, var(--note-ink) 15%, transparent);
+  --line: color-mix(in srgb, var(--note-ink) 14%, transparent); --line-strong: color-mix(in srgb, var(--note-ink) 28%, transparent);
+  --check: var(--note-ink); --focus: var(--note-ink); color: var(--ink);
+}
+:root[data-theme='brandnew'] :is(.qn, .nf):not([data-color]) { background: var(--note-paper); border-color: transparent; }
 
 .composer {
   width: 100%; max-width: 600px; box-sizing: border-box; margin: 0 auto 24px; display: flex; align-items: center; gap: 4px;
@@ -1386,6 +1408,8 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .swatch-grid { display: grid; grid-template-columns: repeat(5, 30px); gap: 8px; }
 .swatch { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--pop-bg); color: var(--ink); }
 .popover .swatch[data-color] { background: var(--nc); }
+:root[data-theme='brandnew'] .swatch { color: var(--note-ink); }
+:root[data-theme='brandnew'] .swatch:not([data-color]) { background: var(--note-paper); }
 .swatch:hover { border-color: var(--muted); }
 .swatch[aria-checked='true'] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .label-pop { width: 240px; }
