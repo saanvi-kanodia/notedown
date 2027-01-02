@@ -17,6 +17,20 @@ export interface Theme {
 
 export const THEMES: Theme[] = [
   {
+    id: 'space',
+    name: 'Space',
+    note: 'Your photos and NASA’s',
+    backdrops: [
+      { id: 'space-station', title: 'Station above Earth', credit: 'Space station after undocking, STS-132. Image: NASA', position: 'center 40%' },
+      { id: 'space-yours-moon', title: 'The Moon in colour', credit: '', position: 'right center' },
+      { id: 'space-yours-station', title: 'Station over the clouds', credit: '' },
+      { id: 'space-yours-base', title: 'Base on the Moon', credit: 'Artist’s concept' },
+      { id: 'space-earthset', title: 'Earthset over the Moon', credit: 'Earthset, Artemis II. Image: NASA' },
+      { id: 'space-moon', title: 'First quarter Moon', credit: 'First quarter Moon, Lunar Reconnaissance Orbiter. Image: NASA' },
+      { id: 'space-farside', title: 'Earth from the far side', credit: 'Earth from beyond the Moon, Artemis II. Image: NASA' },
+    ],
+  },
+  {
     id: 'forest',
     name: 'Forest',
     note: 'Real photos of misty forests',
@@ -27,21 +41,7 @@ export const THEMES: Theme[] = [
       { id: 'forest-white-sky', title: 'Pines under a white sky', credit: 'Mount Tamalpais. Photo: Emanuel Hahn, CC0', position: 'right bottom' },
       { id: 'forest-sunrise', title: 'Sun through the trees', credit: 'Photo: Peter Heeling, CC0' },
     ],
-  },  {
-    id: 'space',
-    name: 'Space',
-    note: 'Your photos and NASA’s',
-    backdrops: [
-      { id: 'space-yours-moon', title: 'The Moon in colour', credit: '', position: 'right center' },
-      { id: 'space-yours-station', title: 'Station over the clouds', credit: '' },
-      { id: 'space-yours-base', title: 'Base on the Moon', credit: 'Artist’s concept' },
-      { id: 'space-earthset', title: 'Earthset over the Moon', credit: 'Earthset, Artemis II. Image: NASA' },
-      { id: 'space-station', title: 'Station above Earth', credit: 'Space station after undocking, STS-132. Image: NASA', position: 'center 40%' },
-      { id: 'space-moon', title: 'First quarter Moon', credit: 'First quarter Moon, Lunar Reconnaissance Orbiter. Image: NASA' },
-      { id: 'space-farside', title: 'Earth from the far side', credit: 'Earth from beyond the Moon, Artemis II. Image: NASA' },
-    ],
   },
-
   {
     id: 'mountain',
     name: 'Mountain',

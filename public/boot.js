@@ -2,10 +2,10 @@
 // It is a file of its own so the site can forbid inline scripts.
 try {
   var t = localStorage.getItem('nd-theme');
-  // First visit opens on Forest.
-  document.documentElement.dataset.theme = t || 'forest';
-  // The background photo starts loading now instead of after the app. On a first visit it is Forest's first photo.
-  var b = t ? localStorage.getItem('nd-backdrop') : 'forest-mist-pines';
+  // First visit opens on Space.
+  document.documentElement.dataset.theme = t || 'space';
+  // The background photo starts loading now instead of after the app. On a first visit it is Space's first photo.
+  var b = t ? localStorage.getItem('nd-backdrop') : 'space-station';
   if (b && /^[a-z-]+$/.test(b)) {
     var p = document.createElement('link');
     p.rel = 'preload';
