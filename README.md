@@ -4,7 +4,7 @@ A personal notes app that runs in the browser. Pages in notebooks and sections, 
 
 Live: https://trynotedown.vercel.app
 
-![A NoteDown page with headings, a numbered list, a callout, a table and a Python code block, on the Forest theme](docs/screenshots/editor.jpg)
+![A NoteDown page with headings, a numbered list, a callout, a table and a Python code block, on the Space theme](docs/screenshots/editor.jpg)
 
 ## Screenshots
 
