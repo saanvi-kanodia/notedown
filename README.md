@@ -2,7 +2,7 @@
 
 A personal notes app that runs in the browser. Pages in notebooks and sections, a block editor, handwriting and drawing on the page, sticky notes, speech to text, quick notes in a board, split view, search, and themes with photo backgrounds.
 
-Live: https://notedown-alpha.vercel.app
+Live: https://trynotedown.vercel.app
 
 ![A NoteDown page with headings, a numbered list, a callout, a table and a Python code block, on the Forest theme](docs/screenshots/editor.jpg)
 
