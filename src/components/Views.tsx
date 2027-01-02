@@ -837,6 +837,13 @@ export function SettingsView() {
                 }}
               />
             </div>
+
+            <h2>About</h2>
+            <div className="backup-row">
+              <a className="ghost" href="/about/">
+                What NoteDown can do
+              </a>
+            </div>
           </div>
         </div>
       </div>
