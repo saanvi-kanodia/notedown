@@ -94,9 +94,14 @@ export function SignInDialogHost() {
   const open = useSignIn((s) => s.open)
   const signingUp = useSignIn((s) => s.mode === 'signup')
   const user = useSync((s) => s.user)
+  const linkProblem = useSync((s) => s.linkProblem)
   useEffect(() => {
     if (user && open) useSignIn.getState().hide()
   }, [user, open])
+  // Back from an emailed link or Google that did not work: open the form, which says why.
+  useEffect(() => {
+    if (linkProblem) useSignIn.getState().show()
+  }, [linkProblem])
   if (!SYNC_CONFIGURED || !open || user) return null
   const close = () => useSignIn.getState().hide()
   return createPortal(
@@ -231,8 +236,8 @@ function plain(message: string, creating = false): string {
   return message
 }
 
-/** The sign-in form: email and password, or an emailed link. Used in Settings and in the sign-in pop-up. */
-export function SignInForm({ focus = false }: { focus?: boolean }) {
+/** The sign-in form: email and password, or an emailed link. Shown in the sign-in pop-up. */
+function SignInForm({ focus = false }: { focus?: boolean }) {
   const linkProblem = useSync((s) => s.linkProblem)
   const mode = useSignIn((s) => s.mode)
   const setMode = useSignIn((s) => s.setMode)
@@ -423,52 +428,41 @@ export function SignInForm({ focus = false }: { focus?: boolean }) {
   )
 }
 
-/** Settings: sign in to keep notes on every device. Not shown in a copy of NoteDown without a sync server. */
+/** Settings: how sync stands for the signed-in person. Signed out it is not shown: the Sign up button and the sidebar open the pop-up. */
 export function SyncSettings() {
   const { ready, user, status, error, lastSync, waiting } = useSync()
-  if (!SYNC_CONFIGURED) return null
+  if (!SYNC_CONFIGURED || !ready || !user) return null
   return (
     <>
       <h2>Sync</h2>
-      {!ready ? (
-        <p className="muted">Checking your sign-in.</p>
-      ) : user ? (
-        <>
-          <p className="muted" role="status">
-            Signed in as {user.email}.{' '}
-            {status === 'syncing'
-              ? 'Syncing now.'
-              : status === 'offline'
-                ? `You are offline. ${waiting ? `${waiting} change${waiting === 1 ? '' : 's'} will sync when you are back.` : 'Changes will sync when you are back.'}`
-                : status === 'error'
-                  ? 'The last sync did not finish.'
-                  : lastSync
-                    ? `Synced ${clock(lastSync)}.`
-                    : 'Not synced yet.'}
-          </p>
-          {status === 'error' && error && <p className="note sync-problem">{error}</p>}
-          <div className="backup-row">
-            <button className="ghost" disabled={status === 'syncing'} onClick={() => void syncNow()}>
-              <RefreshCw size={16} aria-hidden />
-              Sync now
-            </button>
-            <button
-              className="ghost"
-              onClick={askSignOut}
-            >
-              Sign out
-            </button>
-            <button className="ghost" onClick={() => usePasswordDialog.setState({ open: true })}>
-              Set a password
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="muted">Sign in to keep your notes on all your devices. Signed out, they stay in this browser only.</p>
-          <SignInForm />
-        </>
-      )}
+      <p className="muted" role="status">
+        Signed in as {user.email}.{' '}
+        {status === 'syncing'
+          ? 'Syncing now.'
+          : status === 'offline'
+            ? `You are offline. ${waiting ? `${waiting} change${waiting === 1 ? '' : 's'} will sync when you are back.` : 'Changes will sync when you are back.'}`
+            : status === 'error'
+              ? 'The last sync did not finish.'
+              : lastSync
+                ? `Synced ${clock(lastSync)}.`
+                : 'Not synced yet.'}
+      </p>
+      {status === 'error' && error && <p className="note sync-problem">{error}</p>}
+      <div className="backup-row">
+        <button className="ghost" disabled={status === 'syncing'} onClick={() => void syncNow()}>
+          <RefreshCw size={16} aria-hidden />
+          Sync now
+        </button>
+        <button
+          className="ghost"
+          onClick={askSignOut}
+        >
+          Sign out
+        </button>
+        <button className="ghost" onClick={() => usePasswordDialog.setState({ open: true })}>
+          Set a password
+        </button>
+      </div>
     </>
   )
 }
