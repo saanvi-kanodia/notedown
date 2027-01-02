@@ -40,7 +40,9 @@ import {
   useNotes,
   type Draft,
 } from '../notes'
+import type { Tree } from '../data'
 import { go, useIsMobile, useUI } from '../store'
+import { ArchivedNodes } from './Archived'
 import { Menu, Popover } from './Popups'
 import { edited } from './Views'
 
@@ -63,7 +65,7 @@ const shortName = (n: Pick<QuickNote, 'title' | 'body' | 'items'>) =>
 
 /* ---------- The board ---------- */
 
-export function BoardView({ archive }: { archive: boolean }) {
+export function BoardView({ archive, tree }: { archive: boolean; tree: Tree }) {
   const notes = useNotes()
   const labels = useLabels()
   const mobile = useIsMobile()
@@ -91,6 +93,8 @@ export function BoardView({ archive }: { archive: boolean }) {
 
   const shown = (notes ?? []).filter((n) => n.archived === archive && (!activeFilter || n.labels.includes(activeFilter)))
   const pinned = archive ? [] : shown.filter((n) => n.pinned)
+  // Labels belong to quick notes, so picking one leaves the notebooks and pages out.
+  const showNodes = archive && !activeFilter && tree.archived.length > 0
   const others = archive ? shown : shown.filter((n) => !n.pinned)
 
   return (
@@ -101,7 +105,7 @@ export function BoardView({ archive }: { archive: boolean }) {
           {archive ? (
             <a className="ghost" href="#/notes">
               <ArrowLeft size={16} aria-hidden />
-              {mobile ? 'Notes' : 'Back to notes'}
+              Quick notes
             </a>
           ) : (
             <a className="ghost" href="#/notes/archive">
@@ -130,12 +134,14 @@ export function BoardView({ archive }: { archive: boolean }) {
           </div>
         )}
 
-        {notes && shown.length === 0 && (
+        {showNodes && <ArchivedNodes tree={tree} />}
+
+        {notes && shown.length === 0 && !showNodes && (
           <p className="empty board-empty">
             {activeFilter
               ? `No ${archive ? 'archived ' : ''}notes with the label “${activeFilter}”.`
               : archive
-                ? 'Archived notes show here.'
+                ? 'Notebooks, pages and quick notes you archive show here.'
                 : 'Notes you take show here.'}
           </p>
         )}
@@ -149,6 +155,7 @@ export function BoardView({ archive }: { archive: boolean }) {
         {others.length > 0 && (
           <section aria-label={pinned.length ? 'Others' : archive ? 'Archived notes' : 'Notes'}>
             {pinned.length > 0 && <h2 className="board-h">Others</h2>}
+            {showNodes && <h2 className="board-h">Quick notes</h2>}
             <Masonry notes={others} mobile={mobile} />
           </section>
         )}
@@ -365,6 +372,7 @@ function NoteCard({ note, group }: { note: QuickNote; group: QuickNote[] }) {
               ? [{ label: 'Move later', icon: <ArrowRight size={15} aria-hidden />, run: () => void placeNote(note.id, group[at + 1], 'after', group) }]
               : []),
             'sep',
+            { label: note.archived ? 'Unarchive' : 'Archive', icon: note.archived ? <ArchiveRestore size={15} aria-hidden /> : <Archive size={15} aria-hidden />, run: () => void archiveNote(note) },
             { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => void trashNote(note) },
           ]}
         />
@@ -799,6 +807,7 @@ function NoteDialog({ id }: { id: string }) {
                   items={[
                     { label: 'Make a copy', icon: <Copy size={15} aria-hidden />, run: () => void after(async () => copyNote({ ...note, ...draft })) },
                     'sep',
+                    { label: note.archived ? 'Unarchive' : 'Archive', icon: note.archived ? <ArchiveRestore size={15} aria-hidden /> : <Archive size={15} aria-hidden />, run: () => void after(() => archiveNote(note)) },
                     { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => void after(() => trashNote({ ...note, ...draft })) },
                   ]}
                 />

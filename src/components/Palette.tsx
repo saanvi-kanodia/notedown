@@ -3,7 +3,7 @@ import { Archive, ArrowLeft, Columns2, FilePlus2, FileUp, FileText, FolderPlus, 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { newNotebook, newPage } from '../actions'
-import { db, pathOf } from '../db'
+import { archivedRoot, db, isHidden, pathOf } from '../db'
 import { setTheme, type Tree } from '../data'
 import { pickWord } from '../later'
 import { go, openBeside, useIsMobile, useRoute, useUI } from '../store'
@@ -63,7 +63,7 @@ function PaletteDialog({ tree }: { tree: Tree }) {
       const text = new Map(rows.map((r) => [r.id, r.text]))
       setDocs([
         ...tree.all
-          .filter((n) => n.kind === 'page' && tree.visible(n))
+          .filter((n) => n.kind === 'page' && !isHidden(n, tree.byId))
           .map((n) => ({ id: n.id, kind: 'page' as const, title: n.title || 'Untitled', text: text.get(n.id) ?? '' })),
         ...notes
           .filter((n) => !n.trashedAt)
@@ -120,7 +120,9 @@ function PaletteDialog({ tree }: { tree: Tree }) {
 
   const where = (id: string) => {
     const n = tree.byId.get(id)
-    return n ? pathOf(n, tree.byId).map((p) => p.title || 'Untitled').join(' / ') : ''
+    if (!n) return ''
+    const path = pathOf(n, tree.byId).map((p) => p.title || 'Untitled')
+    return (archivedRoot(n, tree.byId) ? ['Archive', ...path] : path).join(' / ')
   }
 
   const hits: Hit[] = (() => {

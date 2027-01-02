@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronRight, Cloud, CloudOff, Columns2, FileText, GripHorizontal, House, MoreHorizontal, MoreVertical, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Settings, Trash2, X } from 'lucide-react'
+import { Archive, ArrowDown, ArrowUp, ChevronRight, Cloud, CloudOff, Columns2, FileText, GripHorizontal, House, MoreHorizontal, MoreVertical, PanelLeftClose, PanelLeftOpen, Pencil, Plus, LayoutDashboard, Settings, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { SYNC_CONFIGURED, useSync } from '../sync/engine'
@@ -7,6 +7,7 @@ import { moveToTrash, newChild, newNotebook } from '../actions'
 import { canHold, moveNode, renameNode, type TreeNode } from '../db'
 import type { Tree } from '../data'
 import { go, openBeside, useRoute, useUI } from '../store'
+import { archiveItem } from './Archived'
 import { Menu } from './Popups'
 import { Logo } from './Logo'
 import { Wordmark } from './Wordmark'
@@ -36,7 +37,7 @@ export function Sidebar({ tree, mobile = false, onNavigate }: { tree: Tree | und
         <House size={16} aria-hidden />
         Home
       </a>
-      <a className="nav-link" href="#/notes" aria-current={route.name === 'notes' ? 'page' : undefined} onClick={onNavigate}>
+      <a className="nav-link" href="#/notes" aria-current={route.name === 'notes' && !route.archive ? 'page' : undefined} onClick={onNavigate}>
         <LayoutDashboard size={16} aria-hidden />
         Quick notes
       </a>
@@ -56,6 +57,10 @@ export function Sidebar({ tree, mobile = false, onNavigate }: { tree: Tree | und
       )}
       <div style={{ flex: 1, minHeight: 24 }} />
       <SyncLink onNavigate={onNavigate} />
+      <a className="nav-link" href="#/notes/archive" aria-current={route.name === 'notes' && route.archive ? 'page' : undefined} onClick={onNavigate}>
+        <Archive size={16} aria-hidden />
+        Archive
+      </a>
       <a className="nav-link" href="#/trash" aria-current={route.name === 'trash' ? 'page' : undefined} onClick={onNavigate}>
         <Trash2 size={16} aria-hidden />
         Trash
@@ -319,6 +324,7 @@ function Branch({
               ? [{ label: 'Move down', icon: <ArrowDown size={15} aria-hidden />, run: () => void placeBy(sibs[at + 1], tree, 'after', node.id) }]
               : []),
             'sep',
+            archiveItem(node, tree),
             { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, currentId) },
           ]}
         />
@@ -400,7 +406,7 @@ export function Rail({ tree }: { tree: Tree | undefined }) {
       <a className="nav-link" href="#/" aria-label="Home" title="Home" aria-current={route.name === 'home' ? 'page' : undefined}>
         <House size={16} aria-hidden />
       </a>
-      <a className="nav-link" href="#/notes" aria-label="Quick notes" title="Quick notes" aria-current={route.name === 'notes' ? 'page' : undefined}>
+      <a className="nav-link" href="#/notes" aria-label="Quick notes" title="Quick notes" aria-current={route.name === 'notes' && !route.archive ? 'page' : undefined}>
         <LayoutDashboard size={16} aria-hidden />
       </a>
       <span className="rail-sep" aria-hidden />
@@ -411,6 +417,9 @@ export function Rail({ tree }: { tree: Tree | undefined }) {
       ))}
       <div style={{ flex: 1, minHeight: 24 }} />
       <SyncLink rail />
+      <a className="nav-link" href="#/notes/archive" aria-label="Archive" title="Archive" aria-current={route.name === 'notes' && route.archive ? 'page' : undefined}>
+        <Archive size={16} aria-hidden />
+      </a>
       <a className="nav-link" href="#/trash" aria-label="Trash" title="Trash" aria-current={route.name === 'trash' ? 'page' : undefined}>
         <Trash2 size={16} aria-hidden />
       </a>

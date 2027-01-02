@@ -1011,6 +1011,12 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .list-row .lr-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-row .lr-sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-row .lr-meta { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.list-row .lr-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.list-row .lr-open:hover .lr-title { text-decoration: underline; }
+.list-row .lr-open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.lr-fold { flex: none; color: var(--muted); }
+.lr-open[aria-expanded='true'] .lr-fold { transform: rotate(90deg); }
+.list > .lr-inside { margin: 0 0 0 29px; }
 .empty { padding: 4px 0; color: var(--muted); }
 .view-head + h2 { margin-top: 0; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 12px; }

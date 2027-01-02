@@ -1,5 +1,5 @@
 import type { JSONContent } from '@tiptap/react'
-import { createNode, db, purgeNode, restoreNode, sectionOf, trashNode, type TreeNode } from './db'
+import { archivedRoot, createNode, db, isHidden, purgeNode, restoreNode, sectionOf, setArchived, trashNode, type TreeNode } from './db'
 import { go, goExact, openPages, useUI } from './store'
 
 /** New page in the section you are in, else the first section; makes one if there is none. It can start with writing in it. */
@@ -11,8 +11,8 @@ export async function newPage(currentPageId?: string, start?: { title: string; c
     const cur = byId.get(currentPageId)
     if (cur) section = sectionOf(cur, byId)
   }
-  if (!section || section.trashedAt) {
-    const live = all.filter((n) => !n.trashedAt)
+  if (!section || isHidden(section, byId) || archivedRoot(section, byId)) {
+    const live = all.filter((n) => !n.trashedAt && !n.archivedAt)
     const notebooks = live.filter((n) => n.kind === 'notebook').sort((a, b) => a.order - b.order)
     for (const nb of notebooks) {
       section = live.filter((n) => n.kind === 'section' && n.parentId === nb.id).sort((a, b) => a.order - b.order)[0]
@@ -51,28 +51,43 @@ export async function newNotebook() {
 
 const kindName = { notebook: 'notebook', section: 'section', page: 'page' }
 
+/** Closes the open pages that are this item or inside it; in split view the other page stays. */
+async function closePagesIn(node: TreeNode, currentPageId?: string) {
+  const open = openPages()
+  if (currentPageId && !open.includes(currentPageId)) open.push(currentPageId)
+  if (!open.length) return
+  const all = await db.nodes.toArray()
+  const byId = new Map(all.map((n) => [n.id, n]))
+  const inside = (id: string) => {
+    for (let cur = byId.get(id); cur; cur = cur.parentId ? byId.get(cur.parentId) : undefined) if (cur.id === node.id) return true
+    return false
+  }
+  const left = open.filter((id) => !inside(id))
+  if (left.length === open.length) return
+  if (left.length) goExact(`/page/${left[0]}`)
+  else go('/')
+}
+
+/** Puts a page, section or notebook away in the archive, with everything in it. */
+export async function archive(node: TreeNode) {
+  await setArchived(node.id, Date.now())
+  await closePagesIn(node)
+  useUI.getState().showToast({ text: `Archived “${node.title || 'Untitled'}”`, action: { label: 'Undo', run: () => void setArchived(node.id, null) } })
+}
+
+export async function unarchive(node: TreeNode) {
+  const was = node.archivedAt ?? Date.now()
+  await setArchived(node.id, null)
+  useUI.getState().showToast({ text: `Moved “${node.title || 'Untitled'}” out of the archive`, action: { label: 'Undo', run: () => void setArchived(node.id, was) } })
+}
+
 /** Pages go straight to the trash with an undo; notebooks and sections ask first. */
 export function moveToTrash(node: TreeNode, currentPageId?: string) {
   const ui = useUI.getState()
   const label = node.title || 'Untitled'
   const run = async () => {
     await trashNode(node.id)
-    // Pages you have open that went with it close; in split view the other page stays.
-    const open = openPages()
-    if (currentPageId && !open.includes(currentPageId)) open.push(currentPageId)
-    if (open.length) {
-      const all = await db.nodes.toArray()
-      const byId = new Map(all.map((n) => [n.id, n]))
-      const inside = (id: string) => {
-        for (let cur = byId.get(id); cur; cur = cur.parentId ? byId.get(cur.parentId) : undefined) if (cur.id === node.id) return true
-        return false
-      }
-      const left = open.filter((id) => !inside(id))
-      if (left.length < open.length) {
-        if (left.length) goExact(`/page/${left[0]}`)
-        else go('/')
-      }
-    }
+    await closePagesIn(node, currentPageId)
     ui.showToast({ text: `Moved “${label}” to the trash`, action: { label: 'Undo', run: () => void restoreNode(node.id) } })
   }
   if (node.kind === 'page') return void run()

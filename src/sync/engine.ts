@@ -254,7 +254,7 @@ async function adopt(sb: SupabaseClient, user: SyncUser) {
       for (const row of await tableOf(name).toArray()) {
         const id = (name === 'settings' ? row.key : row.id) as string
         if (!syncs(name, id)) continue
-        const times = [row.updatedAt, row.trashedAt, row.createdAt].filter((t): t is number => typeof t === 'number')
+        const times = [row.updatedAt, row.trashedAt, row.archivedAt, row.createdAt].filter((t): t is number => typeof t === 'number')
         markDirty(name, id, times.length ? Math.max(...times) : 1)
       }
     }

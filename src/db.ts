@@ -19,6 +19,8 @@ export interface TreeNode {
   updatedAt: number
   /** Set on the item the user deleted. Its children are hidden with it. */
   trashedAt?: number | null
+  /** Set on the item the user archived. Its children go to the archive with it. Unset on notes from before the archive. */
+  archivedAt?: number | null
 }
 
 export interface Doc {
@@ -182,6 +184,10 @@ export async function restoreNode(id: string) {
   await db.nodes.update(id, { trashedAt: null })
 }
 
+export async function setArchived(id: string, archivedAt: number | null) {
+  await db.nodes.update(id, { archivedAt })
+}
+
 export function descendantsOf(id: string, all: TreeNode[]) {
   const byParent = new Map<string, TreeNode[]>()
   for (const n of all) {
@@ -228,6 +234,13 @@ export function isHidden(n: TreeNode, byId: Map<string, TreeNode>) {
     cur = cur.parentId ? byId.get(cur.parentId) : undefined
   }
   return false
+}
+
+/** The outermost archived item at or above this one: what to take out of the archive to bring it back. */
+export function archivedRoot(n: TreeNode, byId: Map<string, TreeNode>) {
+  let root: TreeNode | undefined
+  for (let cur: TreeNode | undefined = n; cur; cur = cur.parentId ? byId.get(cur.parentId) : undefined) if (cur.archivedAt) root = cur
+  return root
 }
 
 export function pathOf(n: TreeNode, byId: Map<string, TreeNode>) {
