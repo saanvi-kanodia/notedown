@@ -9,7 +9,7 @@ import { MobileDrawer, Rail, Sidebar } from './components/Sidebar'
 import { HomeView, SettingsView, TrashView } from './components/Views'
 import { currentBackdrop, setTheme, useApplyPrefs, useCustomBackdropUrl, usePrefs, useTree } from './data'
 import { useMoveKeys } from './movekeys'
-import { PageView, pickWord } from './later'
+import { CommandsView, PageView, pickWord } from './later'
 import { go, goExact, useIsMobile, usePageZoom, useRoute, useUI } from './store'
 import { backdropThumb, backdropUrl, THEMES } from './themes'
 
@@ -81,6 +81,9 @@ export default function App() {
       } else if (mod && e.altKey && e.code === 'Backslash' && route.name === 'page') {
         e.preventDefault()
         closeOrSplit(route.id, route.split)
+      } else if (mod && !e.altKey && e.key === '/') {
+        e.preventDefault()
+        go('/commands')
       } else if (mod && e.altKey && e.code === 'KeyN') {
         e.preventDefault()
         void newPage(route.name === 'page' ? route.id : undefined)
@@ -233,6 +236,8 @@ export default function App() {
             <TrashView tree={tree} />
           ) : route.name === 'settings' ? (
             <SettingsView />
+          ) : route.name === 'commands' ? (
+            <CommandsView />
           ) : (
             <HomeView tree={tree} />
           )}

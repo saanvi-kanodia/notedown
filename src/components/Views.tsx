@@ -957,6 +957,9 @@ export function SettingsView() {
               <a className="ghost" href="/about/">
                 What NoteDown can do
               </a>
+              <a className="ghost" href="#/commands">
+                All commands
+              </a>
             </div>
           </div>
         </div>

@@ -1253,6 +1253,18 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
 .font-row .font-name { color: var(--muted); font-size: 12px; }
 .font-group h3 { margin: 18px 0 8px; color: var(--muted); font-size: 13px; font-weight: 500; }
 .font-row .font-name { overflow: hidden; max-width: calc(100% - 16px); text-overflow: ellipsis; white-space: nowrap; }
+/* ---------- Commands ---------- */
+.cmds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 32px 56px; margin-bottom: 32px; }
+.view .cmd-group h2 { margin: 0 0 6px; }
+.cmd-group .muted { margin-bottom: 4px; font-size: 13px; }
+.cmd-group ul { margin: 0; padding: 0; list-style: none; }
+.cmd-rows li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 36px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.cmd-rows li:last-child { border-bottom: 0; }
+.cmd-keys { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.cmd-keys kbd { min-width: 24px; height: 24px; padding: 0 6px; border-radius: 6px; color: var(--ink); font-size: 12px; }
+.cmd-blocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 0 16px; }
+.cmd-blocks li { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; }
+.cmd-blocks span { display: flex; color: var(--muted); }
 .view .note { margin-top: 10px; color: var(--muted); font-size: 12px; }
 
 /* ---------- Quick notes ---------- */

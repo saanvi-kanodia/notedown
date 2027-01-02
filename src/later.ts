@@ -1,4 +1,4 @@
-import { lazy } from 'react'
+import { lazy, type ComponentType } from 'react'
 
 // The page editor is most of the app's code. Home shows first; the editor follows a moment later, before anyone opens a page.
 const loadPage = () => import('./components/PageView')
@@ -6,11 +6,11 @@ const loadShare = () => import('./share')
 
 const RETRIED = 'nd-reloaded'
 
-export const PageView = lazy(async () => {
+const fetched = <P,>(load: () => Promise<ComponentType<P>>) => async () => {
   try {
-    const { PageView } = await loadPage()
+    const view = await load()
     sessionStorage.removeItem(RETRIED)
-    return { default: PageView }
+    return { default: view }
   } catch (e) {
     // After an update, a tab left open asks for a file that is gone. Loading the site again, once, gets the new one.
     if (!sessionStorage.getItem(RETRIED)) {
@@ -20,7 +20,10 @@ export const PageView = lazy(async () => {
     }
     throw e
   }
-})
+}
+
+export const PageView = lazy(fetched(() => loadPage().then((m) => m.PageView)))
+export const CommandsView = lazy(fetched(() => import('./components/Commands').then((m) => m.CommandsView)))
 
 export const pickWord = (currentPageId?: string) => void loadShare().then((m) => m.pickWord(currentPageId), () => location.reload())
 
