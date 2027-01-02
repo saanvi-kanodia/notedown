@@ -3,14 +3,14 @@ import { ArrowDown, ArrowLeft, Check, ChevronDown, Download, FileText, Folder, F
 import { createPortal } from 'react-dom'
 import { exportBackup, importBackup } from '../backup'
 import { SyncSettings } from './SyncSettings'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { fontById, FONT_GROUPS, fontStack, GOOGLE_FONTS, loadPreviews } from '../fonts'
 import { deleteForever, moveToTrash, newChild, newNotebook, newPage } from '../actions'
 import { db, emptyTrash, pathOf, purgeNode, renameNode, restoreNode, setSetting, type TreeNode } from '../db'
 import { currentBackdrop, setBackdrop, setTheme, useCustomBackdropUrl, usePrefs, type Tree } from '../data'
 import { glimpse } from '../glimpse'
 import { go, useIsMobile, useUI } from '../store'
-import { backdropThumb, isDarkTheme, THEMES, type PageFont, type Theme } from '../themes'
+import { backdropThumb, backdropUrl, isDarkTheme, THEMES, type PageFont, type Theme } from '../themes'
 import { deleteNoteForever, restoreNote, useTrashedNotes } from '../notes'
 import { archiveItem } from './Archived'
 import { Menu } from './Popups'
@@ -410,10 +410,16 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
     return `${plural(sections, 'section')}, ${plural(pages, 'page')}`
   }
 
+  // Brand new shows no photo behind the app, so the picture chosen in Settings is the banner here. Its first one has a wide version in the styles.
+  const prefs = usePrefs()
+  const customUrl = useCustomBackdropUrl()
+  const backdrop = prefs.theme === 'brandnew' ? currentBackdrop(prefs) : null
+  const banner = !backdrop || backdrop.id === 'brandnew-pencil' ? null : backdrop.id === 'custom' ? customUrl : backdropUrl(backdrop.id)
+
   return (
     <div className="sheet home">
       <div className="view">
-        <div className="view-head">
+        <div className="view-head" style={banner ? ({ '--banner': `url("${banner}")` } as CSSProperties) : undefined}>
           <h1>Home</h1>
           <button className="ghost" onClick={() => void newPage()}>
             <Plus size={16} aria-hidden />
