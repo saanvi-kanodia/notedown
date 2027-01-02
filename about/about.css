@@ -1,4 +1,4 @@
-/* The public page about NoteDown, in the app's own Forest theme: same fonts, greens and photos. It needs no scripts. */
+/* The public page about NoteDown, in the app's own Space theme: same fonts and photos, with a sticky note's yellow for the buttons. It needs no scripts. */
 @import '@fontsource-variable/instrument-sans';
 @import '@fontsource-variable/schibsted-grotesk';
 @import '@fontsource-variable/source-serif-4';
@@ -8,17 +8,17 @@
   --font-head: 'Schibsted Grotesk Variable', var(--font-ui);
   --font-serif: 'Source Serif 4 Variable', Georgia, serif;
   --paper: #ffffff;
-  --band: #edf1ec;
-  --ink: #1e3326;
-  --ink-soft: #3b5043;
-  --line: rgb(30 51 38 / 0.16);
-  --deep: #1e3326;
+  --band: #e6effa;
+  --ink: #0f1c33;
+  --ink-soft: #43506a;
+  --line: rgb(15 28 51 / 0.16);
+  --deep: #0b1830;
   --on-deep: #ffffff;
   --on-deep-soft: rgb(255 255 255 / 0.86);
-  --btn-bg: #ffffff;
-  --btn-hover: #e3ebe1;
-  --scrim: linear-gradient(rgb(16 28 20 / 0.72), rgb(16 28 20 / 0.58) 60%, rgb(16 28 20 / 0.4));
-  --shade: 0 18px 50px rgb(16 28 20 / 0.24);
+  --btn-bg: #ffe169;
+  --btn-hover: #ffd53d;
+  --scrim: linear-gradient(90deg, rgb(6 20 48 / 0.82), rgb(6 20 48 / 0.62) 45%, rgb(6 20 48 / 0.05) 80%);
+  --shade: 0 18px 50px rgb(6 20 48 / 0.3);
 }
 * { box-sizing: border-box; margin: 0; }
 html, body { overflow-x: clip; }
@@ -36,13 +36,12 @@ a:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-r
 .hero { position: relative; isolation: isolate; color: var(--on-deep); }
 .hero::before, .hero-photo { position: absolute; inset: 0 0 clamp(70px, 14vw, 240px); z-index: -1; }
 .hero::before { content: ''; background: var(--scrim); }
-.hero-photo { z-index: -2; width: 100%; height: calc(100% - clamp(70px, 14vw, 240px)); object-fit: cover; object-position: 20% 60%; }
+.hero-photo { z-index: -2; width: 100%; height: calc(100% - clamp(70px, 14vw, 240px)); object-fit: cover; object-position: 60% 0; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 22px; }
 .wordmark { display: flex; align-items: center; gap: 9px; font: 400 26px/1 var(--font-serif); letter-spacing: -0.015em; text-decoration: none; }
 .wordmark b { font-weight: 650; }
-.quiet { font-size: 16px; }
 .hero-text { padding-block: clamp(32px, 6vw, 72px) clamp(36px, 5vw, 60px); }
-.hero-text p { margin-top: 18px; font-size: clamp(18px, 2vw, 21px); color: var(--on-deep-soft); }
+.hero-text p { margin-top: 18px; max-width: 42ch; text-wrap: balance; font-size: clamp(18px, 2vw, 21px); color: var(--on-deep-soft); }
 .btn {
   display: inline-block; margin-top: 28px; padding: 13px 24px; border-radius: 10px; background: var(--btn-bg); color: var(--deep);
   font-weight: 600; line-height: 1.3; text-decoration: none; transition: background-color 0.15s ease;
@@ -77,6 +76,7 @@ main > section:has(.facts) { padding-bottom: 0; }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; padding-block: 28px; font-size: 15px; color: var(--ink-soft); }
 
 @media (max-width: 800px) {
+  :root { --scrim: linear-gradient(rgb(6 20 48 / 0.72), rgb(6 20 48 / 0.6)); }
   body { font-size: 17px; }
   .side, .pair { grid-template-columns: minmax(0, 1fr); }
   .views { grid-template-columns: repeat(2, minmax(0, 1fr)); }
