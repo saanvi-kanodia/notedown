@@ -84,7 +84,7 @@ export const THEMES: Theme[] = [
 ]
 
 /** Themes with light text on a dark page. */
-export const isDarkTheme = (id: string) => id === 'space' || id === 'ocean' || id === 'dark'
+export const isDarkTheme = (id: string) => id === 'space' || id === 'ocean' || id === 'brandnew' || id === 'dark'
 
 export const themeById = (id: string) => THEMES.find((t) => t.id === id) ?? THEMES[0]
 

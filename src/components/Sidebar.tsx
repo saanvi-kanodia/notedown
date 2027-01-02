@@ -55,7 +55,7 @@ export function Sidebar({ tree, mobile = false, onNavigate }: { tree: Tree | und
           ))}
         </ul>
       )}
-      <div style={{ flex: 1, minHeight: 24 }} />
+      <div className="side-gap" />
       <SyncLink onNavigate={onNavigate} />
       <a className="nav-link" href="#/notes/archive" aria-current={route.name === 'notes' && route.archive ? 'page' : undefined} onClick={onNavigate}>
         <Archive size={16} aria-hidden />
