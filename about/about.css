@@ -11,6 +11,7 @@
   --band: #e6effa;
   --ink: #0f1c33;
   --ink-soft: #43506a;
+  --icon: #7d8798;
   --line: rgb(15 28 51 / 0.16);
   --deep: #0b1830;
   --on-deep: #ffffff;
@@ -62,7 +63,8 @@ figcaption strong { color: var(--ink); }
 
 .facts { margin-top: 32px; }
 .facts div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 24px; padding-block: 20px; border-top: 1px solid var(--line); }
-.facts dt { font: 650 24px/1.3 var(--font-head); }
+.facts dt { display: flex; align-items: center; gap: 14px; font: 650 24px/1.3 var(--font-head); }
+.facts svg { flex: none; width: 26px; height: 26px; fill: none; stroke: var(--icon); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .facts dd { color: var(--ink-soft); }
 .facts + * { margin-top: 0; }
 main > section:has(.facts) { padding-bottom: 0; }
