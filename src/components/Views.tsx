@@ -40,10 +40,10 @@ function coversOf(tree: Tree) {
 }
 
 /** A notebook drawn as a spiral notebook: a grainy white cover (a drawn one on Brand new), with its colour kept to a small dot by the counts. */
-function Book({ nb, sub, cover, onOpen, onMore }: { nb: TreeNode; sub: string; cover?: string; onOpen: () => void; onMore?: (anchor: HTMLElement) => void }) {
+function Book({ nb, sub, cover, menuOpen = false, onOpen, onMore }: { nb: TreeNode; sub: string; cover?: string; menuOpen?: boolean; onOpen: () => void; onMore: (anchor: HTMLElement) => void }) {
   const title = nb.title || 'Untitled'
   return (
-    <div className={onMore ? 'book has-more' : 'book'} style={{ '--cover': `url("/covers/brandnew-${cover ?? COVERS[0]}.webp")` } as CSSProperties}>
+    <div className={menuOpen ? 'book menu-open' : 'book'} style={{ '--cover': `url("/covers/brandnew-${cover ?? COVERS[0]}.webp")` } as CSSProperties}>
       <button className="book-open" onClick={onOpen}>
         <span className="book-title">{title}</span>
         <span className="book-sub">
@@ -51,11 +51,9 @@ function Book({ nb, sub, cover, onOpen, onMore }: { nb: TreeNode; sub: string; c
           <span className="book-count">{sub}</span>
         </span>
       </button>
-      {onMore && (
-        <button className="tb book-more" aria-label={`More options for ${title}`} onClick={(e) => onMore(e.currentTarget)}>
-          <MoreVertical size={18} aria-hidden />
-        </button>
-      )}
+      <button className="tb book-more" aria-label={`More options for ${title}`} title="More options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={(e) => onMore(e.currentTarget)}>
+        <MoreVertical size={18} aria-hidden />
+      </button>
     </div>
   )
 }
@@ -386,6 +384,7 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
   const pages = tree.all.filter((n) => n.kind === 'page' && tree.visible(n)).sort((a, b) => b.updatedAt - a.updatedAt)
   const placed = (order ?? []).map((id) => pages.find((p) => p.id === id)).filter((p): p is TreeNode => !!p)
   const recent = [...placed, ...pages.filter((p) => !placed.includes(p))].slice(0, 9)
+  const [bookMenu, setBookMenu] = useState<{ anchor: HTMLElement; node: TreeNode } | null>(null)
   const [drag, setDrag] = useState<string | null>(null)
   const [dropAt, setDropAt] = useState<{ id: string; side: 'before' | 'after' } | null>(null)
   const arrange = (id: string, target: string, side: 'before' | 'after') => {
@@ -505,12 +504,30 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
               <h2>Notebooks</h2>
               <div className="books">
                 {notebooks.map((nb) => (
-                  <Book key={nb.id} nb={nb} sub={counts(nb)} cover={covers.get(nb.id)} onOpen={() => openNotebook(nb, tree)} />
+                <Book
+                  key={nb.id}
+                  nb={nb}
+                  sub={counts(nb)}
+                  cover={covers.get(nb.id)}
+                  menuOpen={bookMenu?.node.id === nb.id}
+                  onOpen={() => openNotebook(nb, tree)}
+                  onMore={(anchor) => setBookMenu(bookMenu ? null : { anchor, node: nb })}
+                />
                 ))}
               </div>
           </>
         )}
       </div>
+      {bookMenu && (
+        <Menu
+          anchor={bookMenu.anchor}
+          onClose={() => setBookMenu(null)}
+          items={[
+            archiveItem(bookMenu.node, tree),
+            { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(bookMenu.node) },
+          ]}
+        />
+      )}
     </div>
   )
 }
