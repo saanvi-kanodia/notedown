@@ -30,14 +30,20 @@ export function edited(t: number) {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-/** Which of the four drawn covers (Brand new theme) a notebook has: picked from its id, so it stays when notebooks are moved. */
-const coverOf = (id: string) => [...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 4
+/** The drawn covers of the Brand new theme, ordered so that neighbours look different. */
+const COVERS = ['ball', 'umbrellas', 'path', 'pencil', 'sheets', 'pillars', 'bridge', 'plane', 'desks', 'people', 'steps', 'ladder']
+
+/** Covers go to notebooks in the order they were made, so none repeats until all twelve are used and moving a notebook does not change its cover. */
+function coversOf(tree: Tree) {
+  const made = tree.all.filter((n) => n.kind === 'notebook').sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))
+  return new Map(made.map((n, i) => [n.id, COVERS[i % COVERS.length]]))
+}
 
 /** A notebook drawn as a spiral notebook: a grainy white cover (a drawn one on Brand new), with its colour kept to a small dot by the counts. */
-function Book({ nb, sub, onOpen, onMore }: { nb: TreeNode; sub: string; onOpen: () => void; onMore?: (anchor: HTMLElement) => void }) {
+function Book({ nb, sub, cover, onOpen, onMore }: { nb: TreeNode; sub: string; cover?: string; onOpen: () => void; onMore?: (anchor: HTMLElement) => void }) {
   const title = nb.title || 'Untitled'
   return (
-    <div className={onMore ? 'book has-more' : 'book'} data-cover={coverOf(nb.id)}>
+    <div className={onMore ? 'book has-more' : 'book'} style={{ '--cover': `url("/covers/brandnew-${cover ?? COVERS[0]}.webp")` } as CSSProperties}>
       <button className="book-open" onClick={onOpen}>
         <span className="book-title">{title}</span>
         <span className="book-sub">
@@ -109,6 +115,7 @@ function MobileHomeView({ tree }: { tree: Tree }) {
   )
 
   const notebooks = tree.kids(null)
+  const covers = coversOf(tree)
   const counts = (nb: TreeNode) => {
     let sections = 0
     let pages = 0
@@ -206,7 +213,7 @@ function MobileHomeView({ tree }: { tree: Tree }) {
           ) : (
             <div className="books">
               {notebooks.map((nb) => (
-                <Book key={nb.id} nb={nb} sub={counts(nb)} onOpen={() => setHomeFolder(nb.id)} onMore={(anchor) => setCardMenu({ anchor, node: nb })} />
+                <Book key={nb.id} nb={nb} sub={counts(nb)} cover={covers.get(nb.id)} onOpen={() => setHomeFolder(nb.id)} onMore={(anchor) => setCardMenu({ anchor, node: nb })} />
               ))}
             </div>
           )
@@ -397,6 +404,7 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
     [ids],
   )
   const notebooks = tree.kids(null)
+  const covers = coversOf(tree)
   const counts = (nb: TreeNode) => {
     let sections = 0
     let pages = 0
@@ -497,7 +505,7 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
               <h2>Notebooks</h2>
               <div className="books">
                 {notebooks.map((nb) => (
-                  <Book key={nb.id} nb={nb} sub={counts(nb)} onOpen={() => openNotebook(nb, tree)} />
+                  <Book key={nb.id} nb={nb} sub={counts(nb)} cover={covers.get(nb.id)} onOpen={() => openNotebook(nb, tree)} />
                 ))}
               </div>
           </>
