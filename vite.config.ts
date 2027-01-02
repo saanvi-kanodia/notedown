@@ -28,6 +28,8 @@ function previewApi(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), previewApi()],
+  // Two pages: the app, and the public page about it at /about.
+  build: { rolldownOptions: { input: { index: 'index.html', about: 'about/index.html' } } },
   // Vercel sets VERCEL while it builds; visits are counted only on copies built there.
   define: { 'import.meta.env.VITE_ON_VERCEL': JSON.stringify(process.env.VERCEL ?? '') },
 })
