@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowDown, ArrowLeft, Check, ChevronDown, Download, FileText, Folder, FolderPlus, LayoutGrid, List, MoreVertical, Notebook, Pencil, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, Check, ChevronDown, Download, FileText, Folder, FolderPlus, Keyboard, LayoutGrid, List, MoreVertical, Notebook, Pencil, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { exportBackup, importBackup } from '../backup'
 import { keepFocusOn } from '../movekeys'
@@ -783,6 +783,10 @@ export function SettingsView() {
       <div className="view">
         <div className="view-head">
           <h1>Settings</h1>
+          <a className="ghost" href="#/commands">
+            <Keyboard size={16} aria-hidden />
+            Commands
+          </a>
         </div>
         <div className="settings">
           <div className="settings-body">
@@ -956,9 +960,6 @@ export function SettingsView() {
             <div className="backup-row">
               <a className="ghost" href="/about/">
                 What NoteDown can do
-              </a>
-              <a className="ghost" href="#/commands">
-                All commands
               </a>
             </div>
           </div>
