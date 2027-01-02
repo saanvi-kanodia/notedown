@@ -99,7 +99,7 @@ export default function App() {
     ...THEMES.map((t) => ({
       label: t.name,
       checked: t.id === prefs.theme,
-      highlight: t.id === 'brandnew',
+      shine: t.id === 'brandnew',
       icon: (
         <span
           className="theme-dot"

@@ -77,9 +77,9 @@
   --btn-ink: #ffffff;
 
   --side-w: 223px;
-  --highlight: #d63f17;
-  --highlight-hover: #bd3511;
-  --highlight-ink: #ffffff;
+  --shine: rgb(255 190 70 / 0.55);
+  --shine-soft: rgb(255 170 60 / 0.16);
+  --shine-hover: rgb(255 170 60 / 0.28);
   --side-bg: #f8f8f7;
   --side-line: rgb(55 53 47 / 0.08);
   --side-blur: none;
@@ -773,10 +773,15 @@ svg.lucide { flex: none; }
 }
 .menu button:hover, .menu button[aria-selected='true'] { background: var(--hover); }
 .menu button.warn { color: var(--danger); }
-.menu button.highlight { background: var(--highlight); color: var(--highlight-ink); font-weight: 600; }
-.menu button.highlight:hover { background: var(--highlight-hover); }
-.menu button.highlight .menu-check { color: inherit; }
-.menu button.highlight .theme-dot { box-shadow: 0 0 0 1.5px var(--highlight-ink); }
+.menu button.shine { position: relative; isolation: isolate; overflow: hidden; background: var(--shine-soft); font-weight: 600; }
+.menu button.shine::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(105deg, transparent 32%, var(--shine) 50%, transparent 68%); transform: translateX(-100%);
+  animation: shine 2.8s ease-in-out 0.25s infinite;
+}
+.menu button.shine:hover { background: var(--shine-hover); }
+@keyframes shine { 0% { transform: translateX(-100%); } 45%, 100% { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .menu button.shine::after { animation: none; } }
 .menu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
 .menu .menu-label { padding: 4px 8px; color: var(--muted); font-size: 12px; font-weight: 500; }
 
