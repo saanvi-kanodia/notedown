@@ -77,6 +77,9 @@
   --btn-ink: #ffffff;
 
   --side-w: 223px;
+  --highlight: #d63f17;
+  --highlight-hover: #bd3511;
+  --highlight-ink: #ffffff;
   --side-bg: #f8f8f7;
   --side-line: rgb(55 53 47 / 0.08);
   --side-blur: none;
@@ -770,6 +773,10 @@ svg.lucide { flex: none; }
 }
 .menu button:hover, .menu button[aria-selected='true'] { background: var(--hover); }
 .menu button.warn { color: var(--danger); }
+.menu button.highlight { background: var(--highlight); color: var(--highlight-ink); font-weight: 600; }
+.menu button.highlight:hover { background: var(--highlight-hover); }
+.menu button.highlight .menu-check { color: inherit; }
+.menu button.highlight .theme-dot { box-shadow: 0 0 0 1.5px var(--highlight-ink); }
 .menu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
 .menu .menu-label { padding: 4px 8px; color: var(--muted); font-size: 12px; font-weight: 500; }
 
