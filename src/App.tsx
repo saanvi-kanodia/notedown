@@ -8,12 +8,14 @@ import { PasswordDialogHost, ProfileButton, SignInDialogHost } from './component
 import { MobileDrawer, Rail, Sidebar } from './components/Sidebar'
 import { HomeView, SettingsView, TrashView } from './components/Views'
 import { currentBackdrop, setTheme, useApplyPrefs, useCustomBackdropUrl, usePrefs, useTree } from './data'
+import { useMoveKeys } from './movekeys'
 import { PageView, pickWord } from './later'
 import { go, goExact, useIsMobile, usePageZoom, useRoute, useUI } from './store'
 import { backdropThumb, backdropUrl, THEMES } from './themes'
 
 export default function App() {
   const tree = useTree()
+  useMoveKeys()
   const prefs = usePrefs()
   const route = useRoute()
   const setPalette = useUI((s) => s.setPalette)

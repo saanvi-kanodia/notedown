@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowDown, ArrowLeft, Check, ChevronDown, Download, FileText, Folder, FolderPlus, LayoutGrid, List, MoreVertical, Notebook, Pencil, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { exportBackup, importBackup } from '../backup'
+import { keepFocusOn } from '../movekeys'
 import { SyncSettings } from './SyncSettings'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { fontById, FONT_GROUPS, fontStack, GOOGLE_FONTS, loadPreviews } from '../fonts'
@@ -449,7 +450,7 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
               const path = pathOf(n, tree.byId)
               const nb = path[0]
               return (
-                <div key={n.id} className={cardMenu?.node.id === n.id ? 'card-wrap menu-open' : 'card-wrap'}>
+                <div key={n.id} data-move={n.id} className={cardMenu?.node.id === n.id ? 'card-wrap menu-open' : 'card-wrap'}>
                   <a
                     className={`card${drag === n.id ? ' dragging' : ''}${dropAt?.id === n.id ? ` drop-${dropAt.side}` : ''}`}
                     href={`#/page/${n.id}`}
@@ -483,8 +484,7 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
                       const j = e.key === 'ArrowLeft' ? i - 1 : i + 1
                       if (j < 0 || j >= recent.length) return
                       arrange(n.id, recent[j].id, e.key === 'ArrowLeft' ? 'before' : 'after')
-                      const el = e.currentTarget
-                      requestAnimationFrame(() => el.focus())
+                      keepFocusOn(n.id)
                     }}
                   >
                     <span className="card-meta">
