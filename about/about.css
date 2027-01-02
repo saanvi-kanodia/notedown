@@ -78,7 +78,7 @@ main > section:has(.facts) { padding-bottom: 0; }
 .close-photo { z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 60% 42%; }
 .close p { margin-top: 18px; max-width: 46ch; color: var(--on-deep-soft); }
 .foot p { max-width: none; }
-.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; padding-block: 28px; font-size: 15px; color: var(--ink-soft); }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 32px; padding-block: 6px; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
 
 @media (max-width: 800px) {
   :root { --scrim: linear-gradient(rgb(6 20 48 / 0.72), rgb(6 20 48 / 0.6)); --scrim-close: linear-gradient(rgb(6 20 48 / 0.76), rgb(6 20 48 / 0.76)); }
