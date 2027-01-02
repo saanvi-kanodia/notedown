@@ -18,7 +18,7 @@
   --bg: #ffffff;
   --ink: #37352f;
   --ink-soft: #5f5e5b;
-  --muted: #787774;
+  --muted: #696864;
   --line: rgb(55 53 47 / 0.09);
   --line-strong: rgb(55 53 47 / 0.16);
   --hover: rgb(55 53 47 / 0.05);
@@ -64,7 +64,7 @@
   --draw-blue: #2383e2;
   --draw-purple: #9065b0;
   --link: #37352f;
-  --danger: #eb5757;
+  --danger: #cc3333;
   --dictate-on-ink: #ffffff;
   --profile-bg: #9d86f5;
   --profile-ink: #101010;
@@ -830,6 +830,7 @@ svg.lucide { flex: none; }
 /* ---------- Page ---------- */
 .page-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 48px; padding: 8px 12px 4px 20px; color: var(--muted); font-size: 13px; }
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.crumbs :is(a, span) { max-width: min(260px, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crumbs a { color: var(--muted); text-decoration: none; }
 .crumbs a:hover { color: var(--ink); text-decoration: underline; }
 .crumbs .here { color: var(--ink); font-weight: 500; }
