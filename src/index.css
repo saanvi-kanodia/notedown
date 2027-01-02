@@ -417,7 +417,17 @@
   --toolbar-line: rgb(220 245 215 / 0.13);
   --pop-bg: #0a4029;
   --pop-line: rgb(220 245 215 / 0.17);
-  --side-bg: linear-gradient(90deg, rgb(5 44 27 / 0.72), rgb(5 44 27 / 0.6));
+  /* The left nav is a solid sheet of the theme's lighter green, with dark green writing. */
+  --side-bg: #81ab6e;
+  --scrim: none;
+  --side-line: rgb(5 44 27 / 0.28);
+  --side-blur: none;
+  --side-ink: #06301e;
+  --side-strong: #03200f;
+  --side-muted: #0c3d27;
+  --side-hover: rgb(255 255 255 / 0.2);
+  --side-selected: rgb(255 255 255 / 0.36);
+  --side-shadow: none;
 }
 :root[data-theme='forest'] {
   --bg: #dcddd8;
@@ -1477,6 +1487,10 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
   border-right: 1px solid var(--pop-line);
   background: var(--pop-bg); backdrop-filter: none; color: var(--ink); text-shadow: none;
   box-shadow: var(--pop-shadow);
+}
+:root[data-theme='brandnew'] .side.side-drawer {
+  --ink: var(--side-strong); --ink-soft: var(--side-ink); --muted: var(--side-muted); --hover: var(--side-hover); --selected: var(--side-selected);
+  background: var(--side-bg);
 }
 .side-drawer .wordmark { color: var(--ink); font-size: 24px; }
 .side-drawer .tb { color: var(--muted); min-width: 40px; height: 40px; }
