@@ -7,7 +7,7 @@ import { SyncSettings } from './SyncSettings'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { fontById, FONT_GROUPS, fontStack, GOOGLE_FONTS, loadPreviews } from '../fonts'
 import { deleteForever, moveToTrash, newChild, newNotebook, newPage } from '../actions'
-import { db, emptyTrash, pathOf, purgeNode, renameNode, restoreNode, setSetting, type TreeNode } from '../db'
+import { db, emptyTrash, pathOf, purgeNodes, renameNode, restoreNode, restoreNodes, setSetting, type TreeNode } from '../db'
 import { currentBackdrop, setBackdrop, setTheme, useCustomBackdropUrl, usePrefs, type Tree } from '../data'
 import { glimpse } from '../glimpse'
 import { go, useIsMobile, useUI } from '../store'
@@ -582,8 +582,8 @@ export function TrashView({ tree }: { tree: Tree }) {
   const count = plural(picked, 'item')
 
   const restorePicked = async () => {
-    for (const n of pickedNotes) await restoreNote(n.id)
-    for (const n of pickedNodes) await restoreNode(n.id)
+    await db.transaction('rw', db.notes, async () => void (await Promise.all(pickedNotes.map((n) => restoreNote(n.id)))))
+    await restoreNodes(pickedNodes.map((n) => n.id))
     setTicked(new Set())
     showToast({ text: `${count} restored` })
   }
@@ -593,8 +593,8 @@ export function TrashView({ tree }: { tree: Tree }) {
       body: `The ${picked === 1 ? 'item you ticked' : `${picked} items you ticked`} and everything in ${picked === 1 ? 'it' : 'them'} will be deleted. This cannot be undone.`,
       confirm: 'Delete forever',
       onConfirm: async () => {
-        for (const n of pickedNotes) await db.notes.delete(n.id)
-        for (const n of pickedNodes) await purgeNode(n.id)
+        await db.notes.bulkDelete(pickedNotes.map((n) => n.id))
+        await purgeNodes(pickedNodes.map((n) => n.id))
         setTicked(new Set())
         showToast({ text: `${count} deleted` })
       },

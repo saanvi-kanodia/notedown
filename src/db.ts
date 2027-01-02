@@ -198,9 +198,12 @@ export function descendantsOf(id: string, all: TreeNode[]) {
   }
   const out: TreeNode[] = []
   const stack = [id]
+  const seen = new Set(stack)
   while (stack.length) {
     const cur = stack.pop()!
     for (const c of byParent.get(cur) ?? []) {
+      if (seen.has(c.id)) continue
+      seen.add(c.id)
       out.push(c)
       stack.push(c.id)
     }
@@ -208,10 +211,15 @@ export function descendantsOf(id: string, all: TreeNode[]) {
   return out
 }
 
-/** Deletes an item and everything inside it, for good. */
-export async function purgeNode(id: string) {
+/** Brings several items back at once, so a long list does not redraw after each. */
+export async function restoreNodes(ids: string[]) {
+  await db.transaction('rw', db.nodes, async () => void (await Promise.all(ids.map(restoreNode))))
+}
+
+/** Deletes items and everything inside them, for good. */
+export async function purgeNodes(roots: string[]) {
   const all = await db.nodes.toArray()
-  const ids = [id, ...descendantsOf(id, all).map((n) => n.id)]
+  const ids = [...new Set(roots.flatMap((id) => [id, ...descendantsOf(id, all).map((n) => n.id)]))]
   await db.transaction('rw', [db.nodes, db.docs, db.inks, db.stickies], async () => {
     await db.nodes.bulkDelete(ids)
     await db.docs.bulkDelete(ids)
@@ -220,10 +228,45 @@ export async function purgeNode(id: string) {
   })
 }
 
+export const purgeNode = (id: string) => purgeNodes([id])
+
 export async function emptyTrash() {
-  const trashed = await db.nodes.filter((n) => !!n.trashedAt).toArray()
-  for (const n of trashed) await purgeNode(n.id)
+  await purgeNodes((await db.nodes.filter((n) => !!n.trashedAt).toArray()).map((n) => n.id))
   await db.notes.filter((n) => !!n.trashedAt).delete()
+}
+
+/**
+ * Two devices can each move a page into the other's, and together that makes a ring that never reaches a notebook.
+ * Finds each ring and says where to put one of its items to open it: always the same one, so every device agrees.
+ */
+export function ringsIn(all: TreeNode[]) {
+  const byId = new Map(all.map((n) => [n.id, n]))
+  const clear = new Set<string>()
+  const moves: { id: string; parentId: string | null }[] = []
+  const ringed = new Set<string>()
+  for (const n of all) {
+    const trail: string[] = []
+    const on = new Set<string>()
+    let cur: TreeNode | undefined = n
+    while (cur && !clear.has(cur.id) && !on.has(cur.id)) {
+      on.add(cur.id)
+      trail.push(cur.id)
+      cur = cur.parentId ? byId.get(cur.parentId) : undefined
+    }
+    if (cur && on.has(cur.id)) {
+      const ring = trail.slice(trail.indexOf(cur.id))
+      ring.forEach((id) => ringed.add(id))
+      moves.push({ id: ring.sort()[0], parentId: null })
+    }
+    trail.forEach((id) => clear.add(id))
+  }
+  if (!moves.length) return moves
+  const first = (kind: Kind) =>
+    all.filter((n) => n.kind === kind && !n.trashedAt && !n.archivedAt && !ringed.has(n.id)).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1))[0]?.id ?? null
+  return moves.map((m) => {
+    const kind = byId.get(m.id)!.kind
+    return { ...m, parentId: kind === 'page' ? first('section') : kind === 'section' ? first('notebook') : null }
+  })
 }
 
 /** True when the node or one of its ancestors is in the trash. */
