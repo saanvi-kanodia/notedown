@@ -29,6 +29,7 @@ import { addSticky, StickyLayer } from './stickies'
 import { Callout, imageToDataUrl, PageLink } from './nodes'
 import { pickImage, SlashCommand } from './slash'
 import { MobileEditTopBar, MobileFormatSheet, MobileInsertSheet, MobileQuickFormatBar, type ColorTab, type MobileSheet } from './MobileEditorUI'
+import { isDarkTheme } from '../themes'
 
 
 export interface SaveState {
@@ -590,7 +591,7 @@ function Toolbar({ editor, pageId }: { editor: TEditor; pageId: string }) {
             // White on the White theme and black on Space would vanish, so those two are left out there.
             textColors.filter((t) => {
               const th = document.documentElement.dataset.theme ?? 'forest'
-              return !(t.label === 'White' && th === 'white') && !(t.label === 'Black' && (th === 'space' || th === 'ocean' || th === 'dark'))
+              return !(t.label === 'White' && th === 'white') && !(t.label === 'Black' && isDarkTheme(th))
             }).map((t) => ({
               label: t.label,
               icon: <span className="tc-swatch" style={{ color: t.value ?? 'var(--ink)' }}>A</span>,

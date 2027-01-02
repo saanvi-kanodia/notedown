@@ -10,7 +10,7 @@ import { db, emptyTrash, pathOf, renameNode, restoreNode, setSetting, type TreeN
 import { currentBackdrop, setBackdrop, setTheme, useCustomBackdropUrl, usePrefs, type Tree } from '../data'
 import { glimpse } from '../glimpse'
 import { go, useIsMobile, useUI } from '../store'
-import { backdropThumb, THEMES, type PageFont, type Theme } from '../themes'
+import { backdropThumb, isDarkTheme, THEMES, type PageFont, type Theme } from '../themes'
 import { deleteNoteForever, restoreNote, useTrashedNotes } from '../notes'
 import { archiveItem } from './Archived'
 import { Menu } from './Popups'
@@ -624,12 +624,12 @@ function ThemeThumb({ theme }: { theme: Theme }) {
     )
   }
   const b = theme.backdrops[0]
-  const dark = theme.id === 'space' || theme.id === 'ocean'
+  const dark = isDarkTheme(theme.id)
   return (
     <span className="thumb">
       <img src={backdropThumb(b.id)} alt="" style={{ objectPosition: b.position }} />
       {!dark && <span className="mini side-m" style={{ background: 'rgb(248 250 250 / 0.82)' }} />}
-      <span className="mini sheet-m" style={{ background: dark ? 'rgb(8 9 12 / 0.78)' : 'rgb(251 252 252 / 0.9)', border: dark ? '1px solid rgb(255 255 255 / 0.16)' : 0 }}>
+      <span className="mini sheet-m" style={{ background: theme.id === 'brandnew' ? 'rgb(6 48 30 / 0.84)' : dark ? 'rgb(8 9 12 / 0.78)' : 'rgb(251 252 252 / 0.9)', border: dark ? '1px solid rgb(255 255 255 / 0.16)' : 0 }}>
         <i style={{ width: '58%', height: '7%', background: dark ? '#ffffff' : '#1c2836' }} />
         <i style={{ width: '90%', background: dark ? '#8e8e8e' : '#a3adb6' }} />
         <i style={{ width: '78%', background: dark ? '#8e8e8e' : '#a3adb6' }} />
