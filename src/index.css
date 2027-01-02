@@ -576,8 +576,12 @@ svg.lucide { flex: none; }
 .signin-dialog .note { margin-top: 10px; font-size: 12px; color: var(--muted); }
 .signin-dialog .note.sync-problem { color: var(--danger); }
 :root:is([data-theme='white'], [data-theme='dark']) .bar-actions, :root:not([data-theme]) .bar-actions { padding: 0; }
-/* Brand new has a plain surface behind the bar, so its buttons need no box around them. */
-:root[data-theme='brandnew'] .bar .bar-actions { padding: 0; border-color: transparent; background: none; backdrop-filter: none; box-shadow: none; }
+/* Brand new has a plain surface behind the bar, so its buttons need no box around them, only a faint tint behind each. */
+:root[data-theme='brandnew'] .bar .bar-actions { gap: 6px; padding: 0; border-color: transparent; background: none; backdrop-filter: none; box-shadow: none; }
+:root[data-theme='brandnew'] .bar-actions > :is(.tb, .signin-btn) { height: 32px; margin: 0; border-radius: 8px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+:root[data-theme='brandnew'] .bar-actions > .tb { width: 32px; justify-content: center; }
+:root[data-theme='brandnew'] .bar-actions > .ink { height: 32px; }
+:root[data-theme='brandnew'] .bar-actions > :is(.tb, .signin-btn):hover { background: color-mix(in srgb, var(--ink) 16%, transparent); }
 .search-field {
   flex: 0 1 320px; min-width: 0; box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px;
   color: var(--muted); text-align: left;
