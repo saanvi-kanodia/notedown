@@ -4,7 +4,7 @@ import { AlignJustify, ArrowLeft, Blend, Check, Columns2, FileDown, FilePlus2, F
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { moveToTrash, newChild } from '../actions'
-import { db, pathOf, renameNode, type Paper, type TreeNode } from '../db'
+import { archivedRoot, db, isHidden, pathOf, renameNode, type Paper, type TreeNode } from '../db'
 import type { Tree } from '../data'
 import { PageEditor, type SaveState } from '../editor/Editor'
 import { useFind } from '../editor/find'
@@ -12,6 +12,7 @@ import { useInkMode } from '../editor/pageink'
 import { usePen } from '../editor/drawing'
 import { savePdf, saveWord } from '../share'
 import { go, goExact, useIsMobile, usePageZoom, useUI } from '../store'
+import { archiveItem } from './Archived'
 import { Menu } from './Popups'
 
 const PAPERS: { id: Paper; label: string; icon: React.ReactNode }[] = [
@@ -38,7 +39,7 @@ export function PageView({ id, tree, other }: Props) {
   const loaded = useLiveQuery(async () => ({ id, doc: await db.docs.get(id) }), [id], null)
   const doc = loaded && loaded.id === id ? loaded.doc : null
 
-  if (!node || node.kind !== 'page' || !tree.visible(node)) {
+  if (!node || node.kind !== 'page' || isHidden(node, tree.byId)) {
     return (
       <div className="sheet" data-page={id}>
         {other && <CloseSide other={other} />}
@@ -165,6 +166,7 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
     ...exportItems,
     'sep' as const,
     { label: 'Page details', icon: <Info size={15} aria-hidden />, run: () => setShowInfo(true) },
+    archiveItem(node, tree),
     { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, node.id) },
   ]
 
@@ -213,6 +215,12 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
           ) : (
             <div className="page-top">
               <nav className="crumbs" aria-label="Breadcrumb">
+                {archivedRoot(node, tree.byId) && (
+                  <>
+                    <a href="#/notes/archive">Archive</a>
+                    <span aria-hidden>/</span>
+                  </>
+                )}
                 {path.map((p) => (
                   <span key={p.id} style={{ display: 'contents' }}>
                     {p.kind === 'page' ? <a href={`#/page/${p.id}`}>{p.title || 'Untitled'}</a> : <span>{p.title}</span>}
@@ -287,6 +295,7 @@ function LoadedPage({ node, tree, content, other }: { node: TreeNode; tree: Tree
                   'sep',
                   ...exportItems,
                   'sep',
+                  archiveItem(node, tree),
                   { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(node, node.id) },
                 ]
           }

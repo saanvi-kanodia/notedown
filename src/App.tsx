@@ -225,7 +225,7 @@ export default function App() {
           ) : route.name === 'page' ? (
             <PageView key="left" id={route.id} tree={tree} />
           ) : route.name === 'notes' ? (
-            <BoardView key={String(route.archive)} archive={route.archive} />
+            <BoardView key={String(route.archive)} archive={route.archive} tree={tree} />
           ) : route.name === 'trash' ? (
             <TrashView tree={tree} />
           ) : route.name === 'settings' ? (

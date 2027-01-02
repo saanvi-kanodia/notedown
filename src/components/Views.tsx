@@ -12,6 +12,7 @@ import { glimpse } from '../glimpse'
 import { go, useIsMobile, useUI } from '../store'
 import { backdropThumb, THEMES, type PageFont, type Theme } from '../themes'
 import { deleteNoteForever, restoreNote, useTrashedNotes } from '../notes'
+import { archiveItem } from './Archived'
 import { Menu } from './Popups'
 
 const dateFmt = (t: number) =>
@@ -315,6 +316,7 @@ function MobileHomeView({ tree }: { tree: Tree }) {
               ? [{ label: 'Open', icon: <FileText size={15} aria-hidden />, run: () => go(`/page/${cardMenu.node.id}`) }]
               : []),
             { label: 'Rename', icon: <Pencil size={15} aria-hidden />, run: () => setRenamingNode(cardMenu.node) },
+            archiveItem(cardMenu.node, tree),
             'sep',
             { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(cardMenu.node) },
           ]}
@@ -510,7 +512,7 @@ function openNotebook(nb: TreeNode, tree: Tree) {
   else useUI.getState().toggle(nb.id, true)
 }
 
-const kindIcon = (n: TreeNode) =>
+export const kindIcon = (n: TreeNode) =>
   n.kind === 'notebook' ? <Notebook size={17} aria-hidden /> : n.kind === 'section' ? <Folder size={17} aria-hidden /> : <FileText size={17} aria-hidden />
 
 export function TrashView({ tree }: { tree: Tree }) {

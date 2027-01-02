@@ -1,16 +1,19 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo } from 'react'
-import { db, isHidden, setSetting, type TreeNode } from './db'
+import { archivedRoot, db, isHidden, setSetting, type TreeNode } from './db'
 import { applyPageFont } from './fonts'
 import { themeById, type PageFont, type ThemeId } from './themes'
 
 export interface Tree {
   all: TreeNode[]
   byId: Map<string, TreeNode>
-  /** Children that are not in the trash, sorted. */
+  /** Children that are not in the trash or archived themselves, sorted. */
   kids: (parentId: string | null) => TreeNode[]
+  /** Neither in the trash nor in the archive. */
   visible: (n: TreeNode) => boolean
   trashed: TreeNode[]
+  /** Archived items, newest first. One archived inside another shows with the outer one. */
+  archived: TreeNode[]
 }
 
 export function useTree(): Tree | undefined {
@@ -19,7 +22,7 @@ export function useTree(): Tree | undefined {
   const byId = new Map(all.map((n) => [n.id, n]))
   const byParent = new Map<string | null, TreeNode[]>()
   for (const n of all) {
-    if (n.trashedAt) continue
+    if (n.trashedAt || n.archivedAt) continue
     const list = byParent.get(n.parentId) ?? []
     list.push(n)
     byParent.set(n.parentId, list)
@@ -27,12 +30,15 @@ export function useTree(): Tree | undefined {
   for (const list of byParent.values()) list.sort((a, b) => a.order - b.order)
   const trashed = all.filter((n) => n.trashedAt && !(n.parentId && isHidden(byId.get(n.parentId)!, byId)))
   trashed.sort((a, b) => (b.trashedAt ?? 0) - (a.trashedAt ?? 0))
+  const archived = all.filter((n) => n.archivedAt && !isHidden(n, byId) && archivedRoot(n, byId) === n)
+  archived.sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0))
   return {
     all,
     byId,
     kids: (parentId) => byParent.get(parentId) ?? [],
-    visible: (n) => !isHidden(n, byId),
+    visible: (n) => !isHidden(n, byId) && !archivedRoot(n, byId),
     trashed,
+    archived,
   }
 }
 
