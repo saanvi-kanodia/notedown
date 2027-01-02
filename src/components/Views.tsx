@@ -30,11 +30,14 @@ export function edited(t: number) {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-/** A notebook drawn as a spiral notebook: the same grainy white cover for every notebook, with its colour kept to a small dot by the counts. */
+/** Which of the four drawn covers (Brand new theme) a notebook has: picked from its id, so it stays when notebooks are moved. */
+const coverOf = (id: string) => [...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 4
+
+/** A notebook drawn as a spiral notebook: a grainy white cover (a drawn one on Brand new), with its colour kept to a small dot by the counts. */
 function Book({ nb, sub, onOpen, onMore }: { nb: TreeNode; sub: string; onOpen: () => void; onMore?: (anchor: HTMLElement) => void }) {
   const title = nb.title || 'Untitled'
   return (
-    <div className={onMore ? 'book has-more' : 'book'}>
+    <div className={onMore ? 'book has-more' : 'book'} data-cover={coverOf(nb.id)}>
       <button className="book-open" onClick={onOpen}>
         <span className="book-title">{title}</span>
         <span className="book-sub">

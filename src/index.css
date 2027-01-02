@@ -1114,6 +1114,14 @@ a.list-row:hover, a.list-row:hover + .list-row { box-shadow: none; }
   .book-open:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgb(40 38 34 / 0.22), 0 2px 3px rgb(0 0 0 / 0.14), 0 14px 22px -12px rgb(0 0 0 / 0.5); }
 }
 @media (prefers-reduced-motion: reduce) { .book-open { transition: none; } .book-open:hover { transform: none; } }
+/* Brand new has drawn covers instead of white paper; each notebook keeps the one its id picks. */
+:root[data-theme='brandnew'] .book-open { --cover: url('/covers/brandnew-ball.webp'); background: linear-gradient(rgb(5 44 27 / 0.62), rgb(5 44 27 / 0.3) 34%, transparent 52%, transparent 70%, rgb(5 44 27 / 0.68) 88%), #2f6d48 var(--cover) center / cover; color: #ffffff; }
+:root[data-theme='brandnew'] .book[data-cover='1'] .book-open { --cover: url('/covers/brandnew-pencil.webp'); }
+:root[data-theme='brandnew'] .book[data-cover='2'] .book-open { --cover: url('/covers/brandnew-bridge.webp'); }
+:root[data-theme='brandnew'] .book[data-cover='3'] .book-open { --cover: url('/covers/brandnew-people.webp'); }
+:root[data-theme='brandnew'] .book-sub { color: #ffffff; }
+:root[data-theme='brandnew'] .book-sub .swatch-nb { box-shadow: 0 0 0 1.5px #ffffff; }
+:root[data-theme='brandnew'] .book-more { color: #ffffff; }
 .m-home .books { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 8px 2px 0; }
 .m-home .book-open { aspect-ratio: 20 / 21; }
 .m-home .book-title { font-size: 16px; }
