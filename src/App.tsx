@@ -8,12 +8,14 @@ import { PasswordDialogHost, ProfileButton, SignInDialogHost } from './component
 import { MobileDrawer, Rail, Sidebar } from './components/Sidebar'
 import { HomeView, SettingsView, TrashView } from './components/Views'
 import { currentBackdrop, setTheme, useApplyPrefs, useCustomBackdropUrl, usePrefs, useTree } from './data'
-import { PageView, pickWord } from './later'
+import { useMoveKeys } from './movekeys'
+import { CommandsView, PageView, pickWord } from './later'
 import { go, goExact, useIsMobile, usePageZoom, useRoute, useUI } from './store'
 import { backdropThumb, backdropUrl, THEMES } from './themes'
 
 export default function App() {
   const tree = useTree()
+  useMoveKeys()
   const prefs = usePrefs()
   const route = useRoute()
   const setPalette = useUI((s) => s.setPalette)
@@ -79,6 +81,9 @@ export default function App() {
       } else if (mod && e.altKey && e.code === 'Backslash' && route.name === 'page') {
         e.preventDefault()
         closeOrSplit(route.id, route.split)
+      } else if (mod && !e.altKey && e.key === '/') {
+        e.preventDefault()
+        go('/commands')
       } else if (mod && e.altKey && e.code === 'KeyN') {
         e.preventDefault()
         void newPage(route.name === 'page' ? route.id : undefined)
@@ -99,6 +104,7 @@ export default function App() {
     ...THEMES.map((t) => ({
       label: t.name,
       checked: t.id === prefs.theme,
+      shine: t.id === 'brandnew',
       icon: (
         <span
           className="theme-dot"
@@ -230,6 +236,8 @@ export default function App() {
             <TrashView tree={tree} />
           ) : route.name === 'settings' ? (
             <SettingsView />
+          ) : route.name === 'commands' ? (
+            <CommandsView />
           ) : (
             <HomeView tree={tree} />
           )}

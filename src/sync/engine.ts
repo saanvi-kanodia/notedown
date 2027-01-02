@@ -300,7 +300,7 @@ export async function initSync() {
         ? 'That sign-in link has expired or was already used. Send a new one and open the newest email.'
         : 'Sign-in did not finish. Please try again.',
     })
-    history.replaceState(null, '', location.pathname + '#/settings')
+    history.replaceState(null, '', location.pathname + '#/')
   }
   // Changes made while signed in are noted from the first moment, before the saved sign-in has been checked.
   if (localStorage.getItem(USER_KEY)) setTracking(true, schedule)

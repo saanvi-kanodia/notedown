@@ -1,5 +1,5 @@
 import MiniSearch from 'minisearch'
-import { Archive, ArrowLeft, Columns2, FilePlus2, FileUp, FileText, FolderPlus, Palette as PaletteIcon, Search, Settings, SquareCheck, StickyNote, Trash2, X } from 'lucide-react'
+import { Archive, ArrowLeft, Columns2, FilePlus2, FileUp, FileText, FolderPlus, Keyboard, Palette as PaletteIcon, Search, Settings, SquareCheck, StickyNote, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { newNotebook, newPage } from '../actions'
@@ -115,6 +115,7 @@ function PaletteDialog({ tree }: { tree: Tree }) {
     { key: 'c-notes', group: 'Commands', title: 'Open quick notes', icon: <StickyNote size={16} />, run: () => go('/notes') },
     { key: 'c-arch', group: 'Commands', title: 'Open archive', icon: <Archive size={16} />, run: () => go('/notes/archive') },
     { key: 'c-trash', group: 'Commands', title: 'Open trash', icon: <Trash2 size={16} />, run: () => go('/trash') },
+    { key: 'c-all', group: 'Commands', title: 'All commands and shortcuts', icon: <Keyboard size={16} />, run: () => go('/commands') },
     { key: 'c-set', group: 'Commands', title: 'Settings', icon: <Settings size={16} />, run: () => go('/settings') },
   ]
 

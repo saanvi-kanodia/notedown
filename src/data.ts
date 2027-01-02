@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo } from 'react'
-import { archivedRoot, db, isHidden, setSetting, type TreeNode } from './db'
+import { archivedRoot, db, isHidden, ringsIn, setSetting, type TreeNode } from './db'
 import { applyPageFont } from './fonts'
 import { themeById, type PageFont, type ThemeId } from './themes'
 
@@ -17,8 +17,15 @@ export interface Tree {
 }
 
 export function useTree(): Tree | undefined {
-  const all = useLiveQuery(() => db.nodes.toArray(), [])
-  if (!all) return undefined
+  const rows = useLiveQuery(() => db.nodes.toArray(), [])
+  const rings = useMemo(() => (rows ? ringsIn(rows) : []), [rows])
+  // Mend a ring for good; until that is saved, the tree below is drawn without it.
+  useEffect(() => {
+    for (const { id, parentId } of rings) void db.nodes.update(id, { parentId })
+  }, [rings])
+  if (!rows) return undefined
+  const mended = new Map(rings.map((m) => [m.id, m.parentId]))
+  const all = mended.size ? rows.map((n) => (mended.has(n.id) ? { ...n, parentId: mended.get(n.id)! } : n)) : rows
   const byId = new Map(all.map((n) => [n.id, n]))
   const byParent = new Map<string | null, TreeNode[]>()
   for (const n of all) {
@@ -28,7 +35,7 @@ export function useTree(): Tree | undefined {
     byParent.set(n.parentId, list)
   }
   for (const list of byParent.values()) list.sort((a, b) => a.order - b.order)
-  const trashed = all.filter((n) => n.trashedAt && !(n.parentId && isHidden(byId.get(n.parentId)!, byId)))
+  const trashed = all.filter((n) => n.trashedAt && !(n.parentId && byId.has(n.parentId) && isHidden(byId.get(n.parentId)!, byId)))
   trashed.sort((a, b) => (b.trashedAt ?? 0) - (a.trashedAt ?? 0))
   const archived = all.filter((n) => n.archivedAt && !isHidden(n, byId) && archivedRoot(n, byId) === n)
   archived.sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0))

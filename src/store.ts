@@ -8,6 +8,7 @@ export type Route =
   | { name: 'notes'; archive: boolean }
   | { name: 'trash' }
   | { name: 'settings' }
+  | { name: 'commands' }
 
 function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/')
@@ -15,6 +16,7 @@ function parse(hash: string): Route {
   if (parts[0] === 'notes') return { name: 'notes', archive: parts[1] === 'archive' }
   if (parts[0] === 'trash') return { name: 'trash' }
   if (parts[0] === 'settings') return { name: 'settings' }
+  if (parts[0] === 'commands') return { name: 'commands' }
   return { name: 'home' }
 }
 

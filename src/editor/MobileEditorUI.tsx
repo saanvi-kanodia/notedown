@@ -36,6 +36,7 @@ import { useInkMode } from './pageink'
 import { pickImage } from './slash'
 import { addSticky } from './stickies'
 import { DictateButton, toggleDictation } from './dictate'
+import { isDarkTheme } from '../themes'
 
 export type MobileSheet = null | 'format' | 'insert'
 export type ColorTab = null | 'text' | 'highlight'
@@ -398,7 +399,7 @@ export function MobileFormatSheet({
 
   const theme = document.documentElement.dataset.theme ?? 'forest'
   const visibleTextColors = TEXT_COLORS.filter(
-    (t) => !(t.label === 'White' && theme === 'white') && !(t.label === 'Black' && (theme === 'space' || theme === 'ocean' || theme === 'dark')),
+    (t) => !(t.label === 'White' && theme === 'white') && !(t.label === 'Black' && isDarkTheme(theme)),
   )
 
   return createPortal(

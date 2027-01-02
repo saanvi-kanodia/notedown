@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { keepFocusOn } from '../movekeys'
 import { createPortal } from 'react-dom'
 import { db, NOTE_COLORS, type ListItem, type NoteColor, type QuickNote } from '../db'
 import {
@@ -247,6 +248,7 @@ function NoteCard({ note, group }: { note: QuickNote; group: QuickNote[] }) {
       className={`qn${open ? ' active' : ''}${dragging ? ' dragging' : ''}${drop ? ` drop-${drop}` : ''}`}
       data-color={note.color ?? undefined}
       aria-label={name}
+      data-move={note.id}
       draggable={!open}
       onDragStart={(e) => {
         if ((e.target as HTMLElement).closest('input, textarea')) return e.preventDefault()
@@ -285,10 +287,8 @@ function NoteCard({ note, group }: { note: QuickNote; group: QuickNote[] }) {
         const i = group.findIndex((n) => n.id === note.id)
         const j = e.key === 'ArrowLeft' ? i - 1 : i + 1
         if (j < 0 || j >= group.length) return
-        const keep = e.currentTarget
-        void placeNote(note.id, group[j], e.key === 'ArrowLeft' ? 'before' : 'after', group).then(() =>
-          requestAnimationFrame(() => (document.querySelector(`[aria-label="Open “${name}”"]`) as HTMLElement | null ?? keep).focus()),
-        )
+        void placeNote(note.id, group[j], e.key === 'ArrowLeft' ? 'before' : 'after', group)
+        keepFocusOn(note.id)
       }}
     >
       <GripHorizontal className="qn-grip" size={14} aria-hidden />

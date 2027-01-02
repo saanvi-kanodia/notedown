@@ -1,16 +1,17 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowDown, ArrowLeft, Check, ChevronDown, Download, FileText, Folder, FolderPlus, LayoutGrid, List, MoreVertical, Notebook, Pencil, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, Check, ChevronDown, Download, FileText, Folder, FolderPlus, Keyboard, LayoutGrid, List, MoreVertical, Notebook, Pencil, Plus, RotateCcw, StickyNote, Trash2, Upload, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { exportBackup, importBackup } from '../backup'
+import { keepFocusOn } from '../movekeys'
 import { SyncSettings } from './SyncSettings'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { fontById, FONT_GROUPS, fontStack, GOOGLE_FONTS, loadPreviews } from '../fonts'
 import { deleteForever, moveToTrash, newChild, newNotebook, newPage } from '../actions'
-import { db, emptyTrash, pathOf, renameNode, restoreNode, setSetting, type TreeNode } from '../db'
+import { db, emptyTrash, pathOf, purgeNodes, renameNode, restoreNode, restoreNodes, setSetting, type TreeNode } from '../db'
 import { currentBackdrop, setBackdrop, setTheme, useCustomBackdropUrl, usePrefs, type Tree } from '../data'
 import { glimpse } from '../glimpse'
 import { go, useIsMobile, useUI } from '../store'
-import { backdropThumb, THEMES, type PageFont, type Theme } from '../themes'
+import { backdropThumb, backdropUrl, isDarkTheme, THEMES, type PageFont, type Theme } from '../themes'
 import { deleteNoteForever, restoreNote, useTrashedNotes } from '../notes'
 import { archiveItem } from './Archived'
 import { Menu } from './Popups'
@@ -30,11 +31,20 @@ export function edited(t: number) {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-/** A notebook drawn as a spiral notebook: the same grainy white cover for every notebook, with its colour kept to a small dot by the counts. */
-function Book({ nb, sub, onOpen, onMore }: { nb: TreeNode; sub: string; onOpen: () => void; onMore?: (anchor: HTMLElement) => void }) {
+/** The drawn covers of the Brand new theme, ordered so that neighbours look different. */
+const COVERS = ['ball', 'umbrellas', 'path', 'pencil', 'sheets', 'pillars', 'bridge', 'plane', 'desks', 'people', 'steps', 'ladder']
+
+/** Covers go to notebooks in the order they were made, so none repeats until all twelve are used and moving a notebook does not change its cover. */
+function coversOf(tree: Tree) {
+  const made = tree.all.filter((n) => n.kind === 'notebook').sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))
+  return new Map(made.map((n, i) => [n.id, COVERS[i % COVERS.length]]))
+}
+
+/** A notebook drawn as a spiral notebook: a grainy white cover (a drawn one on Brand new), with its colour kept to a small dot by the counts. */
+function Book({ nb, sub, cover, menuOpen = false, onOpen, onMore }: { nb: TreeNode; sub: string; cover?: string; menuOpen?: boolean; onOpen: () => void; onMore: (anchor: HTMLElement) => void }) {
   const title = nb.title || 'Untitled'
   return (
-    <div className={onMore ? 'book has-more' : 'book'}>
+    <div className={menuOpen ? 'book menu-open' : 'book'} style={{ '--cover': `url("/covers/brandnew-${cover ?? COVERS[0]}.webp")` } as CSSProperties}>
       <button className="book-open" onClick={onOpen}>
         <span className="book-title">{title}</span>
         <span className="book-sub">
@@ -42,11 +52,9 @@ function Book({ nb, sub, onOpen, onMore }: { nb: TreeNode; sub: string; onOpen: 
           <span className="book-count">{sub}</span>
         </span>
       </button>
-      {onMore && (
-        <button className="tb book-more" aria-label={`More options for ${title}`} onClick={(e) => onMore(e.currentTarget)}>
-          <MoreVertical size={18} aria-hidden />
-        </button>
-      )}
+      <button className="tb book-more" aria-label={`More options for ${title}`} title="More options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={(e) => onMore(e.currentTarget)}>
+        <MoreVertical size={18} aria-hidden />
+      </button>
     </div>
   )
 }
@@ -106,6 +114,7 @@ function MobileHomeView({ tree }: { tree: Tree }) {
   )
 
   const notebooks = tree.kids(null)
+  const covers = coversOf(tree)
   const counts = (nb: TreeNode) => {
     let sections = 0
     let pages = 0
@@ -203,7 +212,7 @@ function MobileHomeView({ tree }: { tree: Tree }) {
           ) : (
             <div className="books">
               {notebooks.map((nb) => (
-                <Book key={nb.id} nb={nb} sub={counts(nb)} onOpen={() => setHomeFolder(nb.id)} onMore={(anchor) => setCardMenu({ anchor, node: nb })} />
+                <Book key={nb.id} nb={nb} sub={counts(nb)} cover={covers.get(nb.id)} onOpen={() => setHomeFolder(nb.id)} onMore={(anchor) => setCardMenu({ anchor, node: nb })} />
               ))}
             </div>
           )
@@ -376,6 +385,7 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
   const pages = tree.all.filter((n) => n.kind === 'page' && tree.visible(n)).sort((a, b) => b.updatedAt - a.updatedAt)
   const placed = (order ?? []).map((id) => pages.find((p) => p.id === id)).filter((p): p is TreeNode => !!p)
   const recent = [...placed, ...pages.filter((p) => !placed.includes(p))].slice(0, 9)
+  const [cardMenu, setCardMenu] = useState<{ anchor: HTMLElement; node: TreeNode } | null>(null)
   const [drag, setDrag] = useState<string | null>(null)
   const [dropAt, setDropAt] = useState<{ id: string; side: 'before' | 'after' } | null>(null)
   const arrange = (id: string, target: string, side: 'before' | 'after') => {
@@ -394,6 +404,7 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
     [ids],
   )
   const notebooks = tree.kids(null)
+  const covers = coversOf(tree)
   const counts = (nb: TreeNode) => {
     let sections = 0
     let pages = 0
@@ -407,10 +418,16 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
     return `${plural(sections, 'section')}, ${plural(pages, 'page')}`
   }
 
+  // Brand new shows no photo behind the app, so the picture chosen in Settings is the banner here. Its first one has a wide version in the styles.
+  const prefs = usePrefs()
+  const customUrl = useCustomBackdropUrl()
+  const backdrop = prefs.theme === 'brandnew' ? currentBackdrop(prefs) : null
+  const banner = !backdrop || backdrop.id === 'brandnew-pencil' ? null : backdrop.id === 'custom' ? customUrl : backdropUrl(backdrop.id)
+
   return (
     <div className="sheet home">
       <div className="view">
-        <div className="view-head">
+        <div className="view-head" style={banner ? ({ '--banner': `url("${banner}")` } as CSSProperties) : undefined}>
           <h1>Home</h1>
           <button className="ghost" onClick={() => void newPage()}>
             <Plus size={16} aria-hidden />
@@ -433,67 +450,95 @@ function DesktopHomeView({ tree }: { tree: Tree }) {
               const path = pathOf(n, tree.byId)
               const nb = path[0]
               return (
-                <a
-                  key={n.id}
-                  className={`card${drag === n.id ? ' dragging' : ''}${dropAt?.id === n.id ? ` drop-${dropAt.side}` : ''}`}
-                  href={`#/page/${n.id}`}
-                  title="Drag to rearrange; ⌥← ⌥→ with the keyboard"
-                  onDragStart={(e) => {
-                    setDrag(n.id)
-                    e.dataTransfer.effectAllowed = 'move'
-                  }}
-                  onDragEnd={() => {
-                    setDrag(null)
-                    setDropAt(null)
-                  }}
-                  onDragOver={(e) => {
-                    if (!drag || drag === n.id) return
-                    e.preventDefault()
-                    const r = e.currentTarget.getBoundingClientRect()
-                    const side = e.clientX < r.left + r.width / 2 ? 'before' : 'after'
-                    if (dropAt?.id !== n.id || dropAt.side !== side) setDropAt({ id: n.id, side })
-                  }}
-                  onDragLeave={() => setDropAt(null)}
-                  onDrop={(e) => {
-                    e.preventDefault()
-                    if (drag && dropAt) arrange(drag, dropAt.id, dropAt.side)
-                    setDrag(null)
-                    setDropAt(null)
-                  }}
-                  onKeyDown={(e) => {
-                    if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
-                    e.preventDefault()
-                    const i = recent.indexOf(n)
-                    const j = e.key === 'ArrowLeft' ? i - 1 : i + 1
-                    if (j < 0 || j >= recent.length) return
-                    arrange(n.id, recent[j].id, e.key === 'ArrowLeft' ? 'before' : 'after')
-                    const el = e.currentTarget
-                    requestAnimationFrame(() => el.focus())
-                  }}
-                >
-                  <span className="card-meta">
-                    {nb && <span className="swatch-nb" style={{ background: nb.color }} />}
-                    <span className="card-path">{path.map((p) => p.title || 'Untitled').join(' / ')}</span>
-                  </span>
-                  <span className="card-title">{n.title || 'Untitled'}</span>
-                  <span className="card-snip">{texts?.get(n.id) || 'Empty page'}</span>
-                  <span className="card-meta card-foot">{edited(n.updatedAt)}</span>
-                </a>
+                <div key={n.id} data-move={n.id} className={cardMenu?.node.id === n.id ? 'card-wrap menu-open' : 'card-wrap'}>
+                  <a
+                    className={`card${drag === n.id ? ' dragging' : ''}${dropAt?.id === n.id ? ` drop-${dropAt.side}` : ''}`}
+                    href={`#/page/${n.id}`}
+                    title="Drag to rearrange; ⌥← ⌥→ with the keyboard"
+                    onDragStart={(e) => {
+                      setDrag(n.id)
+                      e.dataTransfer.effectAllowed = 'move'
+                    }}
+                    onDragEnd={() => {
+                      setDrag(null)
+                      setDropAt(null)
+                    }}
+                    onDragOver={(e) => {
+                      if (!drag || drag === n.id) return
+                      e.preventDefault()
+                      const r = e.currentTarget.getBoundingClientRect()
+                      const side = e.clientX < r.left + r.width / 2 ? 'before' : 'after'
+                      if (dropAt?.id !== n.id || dropAt.side !== side) setDropAt({ id: n.id, side })
+                    }}
+                    onDragLeave={() => setDropAt(null)}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      if (drag && dropAt) arrange(drag, dropAt.id, dropAt.side)
+                      setDrag(null)
+                      setDropAt(null)
+                    }}
+                    onKeyDown={(e) => {
+                      if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
+                      e.preventDefault()
+                      const i = recent.indexOf(n)
+                      const j = e.key === 'ArrowLeft' ? i - 1 : i + 1
+                      if (j < 0 || j >= recent.length) return
+                      arrange(n.id, recent[j].id, e.key === 'ArrowLeft' ? 'before' : 'after')
+                      keepFocusOn(n.id)
+                    }}
+                  >
+                    <span className="card-meta">
+                      {nb && <span className="swatch-nb" style={{ background: nb.color }} />}
+                      <span className="card-path">{path.map((p) => p.title || 'Untitled').join(' / ')}</span>
+                    </span>
+                    <span className="card-title">{n.title || 'Untitled'}</span>
+                    <span className="card-snip">{texts?.get(n.id) || 'Empty page'}</span>
+                    <span className="card-meta card-foot">{edited(n.updatedAt)}</span>
+                  </a>
+                  <button
+                    className="tb card-more"
+                    aria-label={`More options for ${n.title || 'Untitled'}`}
+                    title="More options"
+                    aria-haspopup="menu"
+                    aria-expanded={cardMenu?.node.id === n.id}
+                    onClick={(e) => setCardMenu(cardMenu ? null : { anchor: e.currentTarget, node: n })}
+                  >
+                    <MoreVertical size={18} aria-hidden />
+                  </button>
+                </div>
               )
             })}
           </div>
         )}
         {notebooks.length > 0 && (
           <>
-            <h2>Notebooks</h2>
-            <div className="books">
-              {notebooks.map((nb) => (
-                <Book key={nb.id} nb={nb} sub={counts(nb)} onOpen={() => openNotebook(nb, tree)} />
-              ))}
-            </div>
+              <h2>Notebooks</h2>
+              <div className="books">
+                {notebooks.map((nb) => (
+                <Book
+                  key={nb.id}
+                  nb={nb}
+                  sub={counts(nb)}
+                  cover={covers.get(nb.id)}
+                  menuOpen={cardMenu?.node.id === nb.id}
+                  onOpen={() => openNotebook(nb, tree)}
+                  onMore={(anchor) => setCardMenu(cardMenu ? null : { anchor, node: nb })}
+                />
+                ))}
+              </div>
           </>
         )}
       </div>
+      {cardMenu && (
+        <Menu
+          anchor={cardMenu.anchor}
+          onClose={() => setCardMenu(null)}
+          items={[
+            archiveItem(cardMenu.node, tree),
+            { label: 'Move to trash', icon: <Trash2 size={15} aria-hidden />, warn: true, run: () => moveToTrash(cardMenu.node) },
+          ]}
+        />
+      )}
     </div>
   )
 }
@@ -520,6 +565,40 @@ export function TrashView({ tree }: { tree: Tree }) {
   const mobile = useIsMobile()
   const notes = useTrashedNotes() ?? []
   const total = tree.trashed.length + notes.length
+  const showToast = useUI((s) => s.showToast)
+
+  // Ticked items. Ids of items that have since left the trash are ignored.
+  const [ticked, setTicked] = useState<Set<string>>(new Set())
+  const pickedNotes = notes.filter((n) => ticked.has(n.id))
+  const pickedNodes = tree.trashed.filter((n) => ticked.has(n.id))
+  const picked = pickedNotes.length + pickedNodes.length
+  const all = picked === total
+  const tick = (id: string) =>
+    setTicked((old) => {
+      const next = new Set(old)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  const count = plural(picked, 'item')
+
+  const restorePicked = async () => {
+    await db.transaction('rw', db.notes, async () => void (await Promise.all(pickedNotes.map((n) => restoreNote(n.id)))))
+    await restoreNodes(pickedNodes.map((n) => n.id))
+    setTicked(new Set())
+    showToast({ text: `${count} restored` })
+  }
+  const deletePicked = () =>
+    ask({
+      title: `Delete ${count} forever?`,
+      body: `The ${picked === 1 ? 'item you ticked' : `${picked} items you ticked`} and everything in ${picked === 1 ? 'it' : 'them'} will be deleted. This cannot be undone.`,
+      confirm: 'Delete forever',
+      onConfirm: async () => {
+        await db.notes.bulkDelete(pickedNotes.map((n) => n.id))
+        await purgeNodes(pickedNodes.map((n) => n.id))
+        setTicked(new Set())
+        showToast({ text: `${count} deleted` })
+      },
+    })
   return (
     <div className="sheet">
       <div className="view">
@@ -545,52 +624,85 @@ export function TrashView({ tree }: { tree: Tree }) {
         {total === 0 ? (
           <p className="empty">The trash is empty.</p>
         ) : (
-          <div className="list">
-            {notes.map((n) => {
-              const name = n.title.trim() || (n.items ? n.items.map((i) => i.text) : n.body.split('\n')).find((l) => l.trim()) || 'Untitled note'
-              return (
-                <div key={n.id} className="list-row">
-                  <span className="lr-icon">
-                    <StickyNote size={17} aria-hidden />
-                  </span>
-                  <span className="lr-text">
-                    <span className="lr-title">{name}</span>
-                    <span className="lr-sub">Quick note, deleted {dateFmt(n.trashedAt ?? 0)}</span>
-                  </span>
-                  <button className="tb" aria-label={`Restore ${name}`} title="Restore" onClick={() => void restoreNote(n.id)}>
+          <>
+            <div className="pick-bar" role="toolbar" aria-label="Ticked items">
+              <label className="pick-all">
+                <input
+                  type="checkbox"
+                  checked={all}
+                  ref={(el) => {
+                    if (el) el.indeterminate = picked > 0 && !all
+                  }}
+                  onChange={() => setTicked(all ? new Set() : new Set([...notes, ...tree.trashed].map((n) => n.id)))}
+                />
+                <span aria-live="polite">{picked ? `${picked} selected` : 'Select all'}</span>
+              </label>
+              {picked > 0 && (
+                <>
+                  <button className="tb" onClick={() => void restorePicked()}>
                     <RotateCcw size={16} aria-hidden />
-                    {!mobile && 'Restore'}
+                    Restore
                   </button>
-                  <button className="tb warn" aria-label={`Delete ${name} forever`} title="Delete forever" onClick={() => deleteNoteForever(n)}>
-                    <X size={16} aria-hidden />
-                    {!mobile && 'Delete forever'}
+                  <button className="tb warn" onClick={deletePicked}>
+                    <Trash2 size={16} aria-hidden />
+                    Delete forever
                   </button>
-                </div>
-              )
-            })}
-            {tree.trashed.map((n) => {
-              const where = pathOf(n, tree.byId).map((p) => p.title || 'Untitled').join(' / ')
-              return (
-                <div key={n.id} className="list-row">
-                  <span className="lr-icon">{kindIcon(n)}</span>
-                  <span className="lr-text">
-                    <span className="lr-title">{n.title || 'Untitled'}</span>
-                    <span className="lr-sub">
-                      {where ? `From ${where}, ` : ''}deleted {dateFmt(n.trashedAt ?? 0)}
-                    </span>
-                  </span>
-                  <button className="tb" aria-label={`Restore ${n.title || 'Untitled'}`} title="Restore" onClick={() => void restoreNode(n.id)}>
-                    <RotateCcw size={16} aria-hidden />
-                    {!mobile && 'Restore'}
-                  </button>
-                  <button className="tb warn" aria-label={`Delete ${n.title || 'Untitled'} forever`} title="Delete forever" onClick={() => deleteForever(n)}>
-                    <X size={16} aria-hidden />
-                    {!mobile && 'Delete forever'}
-                  </button>
-                </div>
-              )
-            })}
-          </div>
+                </>
+              )}
+            </div>
+            <div className="list">
+              {notes.map((n) => {
+                const name = n.title.trim() || (n.items ? n.items.map((i) => i.text) : n.body.split('\n')).find((l) => l.trim()) || 'Untitled note'
+                return (
+                  <div key={n.id} className={ticked.has(n.id) ? 'list-row ticked' : 'list-row'}>
+                    <label className="lr-pick">
+                      <input type="checkbox" checked={ticked.has(n.id)} onChange={() => tick(n.id)} />
+                      <span className="lr-icon">
+                        <StickyNote size={17} aria-hidden />
+                      </span>
+                      <span className="lr-text">
+                        <span className="lr-title">{name}</span>
+                        <span className="lr-sub">Quick note, deleted {dateFmt(n.trashedAt ?? 0)}</span>
+                      </span>
+                    </label>
+                    <button className="tb" aria-label={`Restore ${name}`} title="Restore" onClick={() => void restoreNote(n.id)}>
+                      <RotateCcw size={16} aria-hidden />
+                      {!mobile && 'Restore'}
+                    </button>
+                    <button className="tb warn" aria-label={`Delete ${name} forever`} title="Delete forever" onClick={() => deleteNoteForever(n)}>
+                      <X size={16} aria-hidden />
+                      {!mobile && 'Delete forever'}
+                    </button>
+                  </div>
+                )
+              })}
+              {tree.trashed.map((n) => {
+                const where = pathOf(n, tree.byId).map((p) => p.title || 'Untitled').join(' / ')
+                return (
+                  <div key={n.id} className={ticked.has(n.id) ? 'list-row ticked' : 'list-row'}>
+                    <label className="lr-pick">
+                      <input type="checkbox" checked={ticked.has(n.id)} onChange={() => tick(n.id)} />
+                      <span className="lr-icon">{kindIcon(n)}</span>
+                      <span className="lr-text">
+                        <span className="lr-title">{n.title || 'Untitled'}</span>
+                        <span className="lr-sub">
+                          {where ? `From ${where}, ` : ''}deleted {dateFmt(n.trashedAt ?? 0)}
+                        </span>
+                      </span>
+                    </label>
+                    <button className="tb" aria-label={`Restore ${n.title || 'Untitled'}`} title="Restore" onClick={() => void restoreNode(n.id)}>
+                      <RotateCcw size={16} aria-hidden />
+                      {!mobile && 'Restore'}
+                    </button>
+                    <button className="tb warn" aria-label={`Delete ${n.title || 'Untitled'} forever`} title="Delete forever" onClick={() => deleteForever(n)}>
+                      <X size={16} aria-hidden />
+                      {!mobile && 'Delete forever'}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </>
         )}
       </div>
     </div>
@@ -624,12 +736,12 @@ function ThemeThumb({ theme }: { theme: Theme }) {
     )
   }
   const b = theme.backdrops[0]
-  const dark = theme.id === 'space' || theme.id === 'ocean'
+  const dark = isDarkTheme(theme.id)
   return (
     <span className="thumb">
       <img src={backdropThumb(b.id)} alt="" style={{ objectPosition: b.position }} />
-      {!dark && <span className="mini side-m" style={{ background: 'rgb(248 250 250 / 0.82)' }} />}
-      <span className="mini sheet-m" style={{ background: dark ? 'rgb(8 9 12 / 0.78)' : 'rgb(251 252 252 / 0.9)', border: dark ? '1px solid rgb(255 255 255 / 0.16)' : 0 }}>
+      {(!dark || theme.id === 'brandnew') && <span className="mini side-m" style={{ background: dark ? '#81ab6e' : 'rgb(248 250 250 / 0.82)' }} />}
+      <span className="mini sheet-m" style={{ background: theme.id === 'brandnew' ? '#073b1f' : dark ? 'rgb(8 9 12 / 0.78)' : 'rgb(251 252 252 / 0.9)', border: dark ? '1px solid rgb(255 255 255 / 0.16)' : 0 }}>
         <i style={{ width: '58%', height: '7%', background: dark ? '#ffffff' : '#1c2836' }} />
         <i style={{ width: '90%', background: dark ? '#8e8e8e' : '#a3adb6' }} />
         <i style={{ width: '78%', background: dark ? '#8e8e8e' : '#a3adb6' }} />
@@ -671,6 +783,10 @@ export function SettingsView() {
       <div className="view">
         <div className="view-head">
           <h1>Settings</h1>
+          <a className="ghost" href="#/commands">
+            <Keyboard size={16} aria-hidden />
+            Commands
+          </a>
         </div>
         <div className="settings">
           <div className="settings-body">

@@ -7,6 +7,8 @@ export interface MenuItem {
   label: string
   icon?: ReactNode
   warn?: boolean
+  /** A gleam of light passes over it now and then, so it catches the eye. */
+  shine?: boolean
   /** Set on items of a pick-one menu: true marks the current choice. */
   checked?: boolean
   /** Styles the label, e.g. a font shown in itself. */
@@ -72,7 +74,7 @@ export function Menu({ anchor, items, onClose }: { anchor: HTMLElement; items: (
             key={i}
             role={it.checked === undefined ? 'menuitem' : 'menuitemradio'}
             aria-checked={it.checked}
-            className={it.warn ? 'warn' : undefined}
+            className={it.warn ? 'warn' : it.shine ? 'shine' : undefined}
             onClick={() => {
               onClose()
               it.run()

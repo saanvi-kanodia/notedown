@@ -1,4 +1,4 @@
-export type ThemeId = 'white' | 'dark' | 'space' | 'forest' | 'mountain' | 'ocean'
+export type ThemeId = 'white' | 'dark' | 'space' | 'forest' | 'mountain' | 'ocean' | 'brandnew'
 
 export interface Backdrop {
   id: string
@@ -68,9 +68,23 @@ export const THEMES: Theme[] = [
       { id: 'ocean-long-exposure', title: 'Slow water at dusk', credit: 'Haleiwa, Hawaii. Photo: Jeremy Bishop, CC0' },
     ],
   },
+  {
+    id: 'brandnew',
+    name: 'Brand new',
+    note: 'Tiny people, big green field',
+    backdrops: [
+      { id: 'brandnew-pencil', title: 'Follow the pencil', credit: '', position: '70% center' },
+      { id: 'brandnew-desks', title: 'Everyone writing', credit: '' },
+      { id: 'brandnew-steps', title: 'Steps down', credit: '' },
+      { id: 'brandnew-bridge', title: 'Across the gap', credit: '' },
+    ],
+  },
   { id: 'white', name: 'Light', note: 'Plain and bright', backdrops: [] },
   { id: 'dark', name: 'Dark', note: 'Plain and dark', backdrops: [] },
 ]
+
+/** Themes with light text on a dark page. */
+export const isDarkTheme = (id: string) => id === 'space' || id === 'ocean' || id === 'brandnew' || id === 'dark'
 
 export const themeById = (id: string) => THEMES.find((t) => t.id === id) ?? THEMES[0]
 
